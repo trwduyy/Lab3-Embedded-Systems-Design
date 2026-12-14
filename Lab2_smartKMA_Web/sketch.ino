@@ -28,7 +28,7 @@ const char* WIFI_PASS   = "";
 const char* MQTT_HOST   = "broker.hivemq.com";
 const uint16_t MQTT_PORT = 1883;
 // Doi chuoi nay neu muon tranh trung topic voi nguoi khac tren broker cong khai
-#define TOPIC_BASE "tkhtnhung/manh/lab2_smartuni"
+#define TOPIC_BASE "tkhtnhung/duy/lab2_smartuni"
 
 const char* T_STATUS = TOPIC_BASE "/status";      // ESP32 -> dashboard (JSON, 2s/lan)
 const char* T_ATTEND = TOPIC_BASE "/attendance";  // ESP32 -> dashboard (moi lan quet)
