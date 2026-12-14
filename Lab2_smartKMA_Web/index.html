@@ -1,0 +1,1468 @@
+<!doctype html>
+<html lang="vi">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HVKTMM Smart University | IoT Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --surface-hover: #f1f5f9;
+      --border: #e2e8f0;
+      --border-hover: #cbd5e1;
+
+      --text: #0f172a;
+      --text-sub: #334155;
+      --muted: #64748b;
+
+      --blue: #0284c7;
+      --blue-soft: #e0f2fe;
+      --indigo: #4f46e5;
+      --indigo-soft: #eef2ff;
+      --green: #059669;
+      --green-soft: #ecfdf5;
+      --green-border: #a7f3d0;
+      --amber: #d97706;
+      --amber-soft: #fffbeb;
+      --amber-border: #fde68a;
+      --red: #e11d48;
+      --red-soft: #fff1f2;
+      --red-border: #fecdd3;
+      --cyan: #0891b2;
+      --cyan-soft: #ecfeff;
+
+      --radius: 18px;
+      --radius-sm: 12px;
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
+      --shadow: 0 8px 24px -8px rgba(15, 23, 42, 0.08), 0 2px 6px -2px rgba(15, 23, 42, 0.04);
+      --shadow-hover: 0 14px 32px -10px rgba(15, 23, 42, 0.12);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      color: var(--text);
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(circle at 0% 0%, rgba(14, 165, 233, 0.05), transparent 36%),
+        radial-gradient(circle at 100% 0%, rgba(79, 70, 229, 0.05), transparent 36%);
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .mono {
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Header */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      background: rgba(255, 255, 255, 0.88);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .header-inner {
+      max-width: 1440px;
+      margin: auto;
+      padding: 14px clamp(16px, 3vw, 36px);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-logo {
+      width: 44px;
+      height: 44px;
+      border-radius: 13px;
+      background: linear-gradient(135deg, #0284c7, #4f46e5);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.25);
+      flex-shrink: 0;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: clamp(18px, 2.2vw, 21px);
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      color: var(--text);
+    }
+
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    .connection-box {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-sub);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #94a3b8;
+      position: relative;
+    }
+
+    .dot.ok {
+      background: var(--green);
+      box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.16);
+    }
+
+    .dot.ok::after {
+      content: "";
+      position: absolute;
+      inset: -4px;
+      border-radius: 50%;
+      border: 1.5px solid var(--green);
+      animation: pulse 2s infinite;
+    }
+
+    .dot.bad {
+      background: var(--red);
+      box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.16);
+    }
+
+    @keyframes pulse {
+      0% { transform: scale(0.9); opacity: 0.8; }
+      100% { transform: scale(1.8); opacity: 0; }
+    }
+
+    /* Main Layout */
+    main {
+      max-width: 1440px;
+      margin: auto;
+      padding: 26px clamp(16px, 3vw, 36px) 56px;
+      display: flex;
+      flex-direction: column;
+      gap: 26px;
+    }
+
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .section-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 0;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: -0.015em;
+      color: var(--text);
+    }
+
+    .section-title svg {
+      color: var(--blue);
+    }
+
+    .grid {
+      display: grid;
+      gap: 16px;
+    }
+
+    .metrics-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .main-split {
+      grid-template-columns: 1.25fr 1fr;
+    }
+
+    .two-col {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    /* Cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+      box-shadow: var(--shadow-sm);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+      min-width: 0;
+    }
+
+    .card:hover {
+      border-color: var(--border-hover);
+      box-shadow: var(--shadow);
+    }
+
+    /* Metric Cards */
+    .metric-card {
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .metric-card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-hover);
+    }
+
+    .metric-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .metric-label {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .metric-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
+      display: grid;
+      place-items: center;
+      background: var(--blue-soft);
+      color: var(--blue);
+      flex-shrink: 0;
+    }
+
+    .metric-icon.warm { background: var(--amber-soft); color: var(--amber); }
+    .metric-icon.cool { background: var(--cyan-soft); color: var(--cyan); }
+    .metric-icon.green { background: var(--green-soft); color: var(--green); }
+    .metric-icon.indigo { background: var(--indigo-soft); color: var(--indigo); }
+
+    .metric-value {
+      font-size: clamp(22px, 2.3vw, 27px);
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      line-height: 1.15;
+      color: var(--text);
+    }
+
+    .metric-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    /* Current Load Progress Bar */
+    .load-bar-wrap {
+      width: 100%;
+      margin-top: 2px;
+    }
+
+    .load-track {
+      height: 7px;
+      border-radius: 999px;
+      background: #f1f5f9;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .load-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #0ea5e9, #06b6d4);
+      transition: width 0.35s ease, background 0.3s ease;
+    }
+
+    .load-fill.warn { background: linear-gradient(90deg, #f59e0b, #d97706); }
+    .load-fill.danger { background: linear-gradient(90deg, #f43f5e, #e11d48); }
+
+    .load-threshold {
+      position: absolute;
+      left: 80%;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: var(--red);
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .badge.good {
+      background: var(--green-soft);
+      border-color: var(--green-border);
+      color: var(--green);
+    }
+
+    .badge.warn {
+      background: var(--amber-soft);
+      border-color: var(--amber-border);
+      color: var(--amber);
+    }
+
+    .badge.danger {
+      background: var(--red-soft);
+      border-color: var(--red-border);
+      color: var(--red);
+    }
+
+    /* Buttons */
+    button {
+      font: inherit;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      background: var(--surface);
+      transition: all 0.18s ease;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-ghost {
+      padding: 5px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--surface-2);
+      color: var(--text-sub);
+    }
+
+    .btn-ghost:hover:not(:disabled) {
+      color: var(--text);
+      border-color: var(--border-hover);
+      background: var(--surface-hover);
+    }
+
+    /* Devices Grid */
+    .devices-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .device-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 15px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .device-card:hover {
+      border-color: var(--border-hover);
+    }
+
+    .device-card.is-on {
+      border-color: var(--green-border);
+      background: linear-gradient(145deg, #ecfdf5, #ffffff);
+      box-shadow: 0 4px 14px rgba(5, 150, 105, 0.08);
+    }
+
+    .device-info {
+      min-width: 0;
+    }
+
+    .device-name {
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .device-status {
+      display: block;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .device-card.is-on .device-status {
+      color: var(--green);
+      font-weight: 600;
+    }
+
+    /* Toggle Switch Button */
+    .switch-btn {
+      width: 52px;
+      height: 28px;
+      padding: 3px;
+      border-radius: 999px;
+      background: #cbd5e1;
+      border: 1px solid transparent;
+      position: relative;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .switch-btn::after {
+      content: "";
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 2px 5px rgba(15, 23, 42, 0.22);
+      transform: translateX(0);
+      transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .switch-btn.on {
+      background: var(--green);
+    }
+
+    .switch-btn.on::after {
+      transform: translateX(24px);
+    }
+
+    /* Auto Modes */
+    .mode-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .mode-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 13px 15px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+
+    .mode-row strong {
+      display: block;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .mode-row small {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .mode-pill-btn {
+      padding: 7px 13px;
+      font-size: 11.5px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      border-radius: 999px;
+      min-width: 88px;
+    }
+
+    .mode-pill-btn.on {
+      background: var(--blue-soft);
+      border-color: #7dd3fc;
+      color: var(--blue);
+    }
+
+    .mode-pill-btn.off {
+      background: #ffffff;
+      border-color: var(--border);
+      color: var(--muted);
+    }
+
+    /* Dorm Water Tank Visual */
+    .dorm-box {
+      margin-top: 18px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: 116px 1fr;
+      gap: 16px;
+      align-items: center;
+    }
+
+    .tank-visual {
+      height: 130px;
+      border-radius: 16px;
+      border: 2px solid #cbd5e1;
+      background: #f1f5f9;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: flex-end;
+      box-shadow: inset 0 2px 8px rgba(15, 23, 42, 0.06);
+    }
+
+    .tank-water {
+      width: 100%;
+      height: 0%;
+      background: linear-gradient(180deg, #38bdf8, #0284c7);
+      transition: height 0.6s ease, background 0.4s ease;
+      position: relative;
+    }
+
+    .tank-water.low {
+      background: linear-gradient(180deg, #fbbf24, #d97706);
+    }
+
+    .tank-water.full {
+      background: linear-gradient(180deg, #34d399, #059669);
+    }
+
+    .tank-water.overflow {
+      background: linear-gradient(180deg, #fb7185, #e11d48);
+    }
+
+    .tank-water::before {
+      content: "";
+      position: absolute;
+      top: -4px;
+      left: 0;
+      right: 0;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.42);
+      border-radius: 50%;
+    }
+
+    .tank-overlay-pct {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.9);
+      border: 1px solid rgba(15, 23, 42, 0.08);
+      color: var(--text);
+      font-weight: 800;
+      font-size: 15px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+      pointer-events: none;
+    }
+
+    .tank-stats {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .mini-stat {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 13px 14px;
+    }
+
+    .mini-stat .label {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .mini-stat .val {
+      font-size: 21px;
+      font-weight: 800;
+      color: var(--text);
+      margin: 4px 0 2px;
+    }
+
+    .mini-stat .hint {
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    /* Tables & Alerts */
+    .table-wrap {
+      overflow-x: auto;
+      max-height: 320px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 11px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      position: sticky;
+      top: 0;
+      background: var(--surface-2);
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    tbody tr:hover {
+      background: var(--surface-2);
+    }
+
+    tbody tr:last-child td {
+      border-bottom: 0;
+    }
+
+    .empty {
+      color: var(--muted);
+      text-align: center;
+      padding: 28px 12px;
+      font-size: 13px;
+    }
+
+    .alert-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 320px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .alert-item {
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--blue);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      background: var(--surface-2);
+    }
+
+    .alert-item.warning {
+      border-left-color: var(--amber);
+      background: var(--amber-soft);
+      border-color: var(--amber-border);
+    }
+
+    .alert-item.danger {
+      border-left-color: var(--red);
+      background: var(--red-soft);
+      border-color: var(--red-border);
+    }
+
+    .alert-meta {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .alert-item.warning .alert-meta strong { color: var(--amber); }
+    .alert-item.danger .alert-meta strong { color: var(--red); }
+
+    .alert-msg {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text);
+      line-height: 1.45;
+      overflow-wrap: anywhere;
+    }
+
+    /* Footer info */
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .info-item {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 13px 15px;
+    }
+
+    .info-item span {
+      display: block;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .info-item strong {
+      font-size: 13px;
+      color: var(--text);
+      word-break: break-all;
+    }
+
+    .note {
+      margin: 14px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      max-width: min(400px, calc(100vw - 40px));
+      background: #0f172a;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: 0 14px 36px rgba(15, 23, 42, 0.25);
+      transform: translateY(20px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      z-index: 50;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+
+    /* Responsive */
+    @media (max-width: 1120px) {
+      .metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .main-split { grid-template-columns: 1fr; }
+      .info-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 720px) {
+      .two-col, .devices-grid { grid-template-columns: 1fr; }
+      .dorm-box { grid-template-columns: 1fr; }
+      .tank-visual { height: 96px; }
+    }
+
+    @media (max-width: 520px) {
+      .metrics-grid, .info-grid, .tank-stats { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+            <path d="M2 17l10 5 10-5"/>
+            <path d="M2 12l10 5 10-5"/>
+          </svg>
+        </div>
+        <div>
+          <h1>HVKTMM Smart University</h1>
+          <p>Hệ thống giám sát &amp; điều khiển IoT thời gian thực</p>
+        </div>
+      </div>
+
+      <div class="connection-box">
+        <div class="status-pill">
+          <span id="mqttDot" class="dot"></span>
+          <span id="mqttLabel">Đang kết nối MQTT…</span>
+        </div>
+        <div class="status-pill">
+          <span id="espDot" class="dot"></span>
+          <span id="espLabel">ESP32 chưa xác định</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- PHÒNG HỌP -->
+    <section>
+      <div class="section-head">
+        <h2 class="section-title">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+          Tổng quan phòng họp
+        </h2>
+        <span class="badge" id="lastUpdate">Chưa nhận dữ liệu</span>
+      </div>
+
+      <div class="grid metrics-grid">
+        <div class="card metric-card">
+          <div class="metric-top">
+            <span class="metric-label">Nhiệt độ</span>
+            <span class="metric-icon warm">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg>
+            </span>
+          </div>
+          <div class="metric-value mono" id="temp">-- °C</div>
+          <div class="metric-foot"><span>Cảm biến DHT22</span></div>
+        </div>
+
+        <div class="card metric-card">
+          <div class="metric-top">
+            <span class="metric-label">Độ ẩm không khí</span>
+            <span class="metric-icon cool">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
+            </span>
+          </div>
+          <div class="metric-value mono" id="hum">-- %</div>
+          <div class="metric-foot"><span>Cảm biến DHT22</span></div>
+        </div>
+
+        <div class="card metric-card">
+          <div class="metric-top">
+            <span class="metric-label">Công suất tức thời</span>
+            <span class="metric-icon indigo">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            </span>
+          </div>
+          <div class="metric-value mono" id="power">-- W</div>
+          <div class="metric-foot"><span>Máy chiếu + Điều hòa (220V)</span></div>
+        </div>
+
+        <div class="card metric-card">
+          <div class="metric-top">
+            <span class="metric-label">Điện năng tích lũy</span>
+            <span class="metric-icon green">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            </span>
+          </div>
+          <div class="metric-value mono" id="energy">-- Wh</div>
+          <div class="metric-foot">
+            <span>Tổng tiêu thụ</span>
+            <button class="btn-ghost" id="resetEnergy" disabled>Đặt lại</button>
+          </div>
+        </div>
+
+        <div class="card metric-card">
+          <div class="metric-top">
+            <span class="metric-label">Dòng máy chiếu</span>
+            <span class="metric-icon">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+            </span>
+          </div>
+          <div class="metric-value mono" id="iProj">-- A</div>
+          <div class="load-bar-wrap">
+            <div class="load-track">
+              <div class="load-fill" id="barProj"></div>
+              <div class="load-threshold" title="Ngưỡng quá tải 8A"></div>
+            </div>
+          </div>
+          <div class="metric-foot"><span>Thang 0–10 A</span><span>Ngắt: 8 A</span></div>
+        </div>
+
+        <div class="card metric-card">
+          <div class="metric-top">
+            <span class="metric-label">Dòng điều hòa</span>
+            <span class="metric-icon">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+            </span>
+          </div>
+          <div class="metric-value mono" id="iAC">-- A</div>
+          <div class="load-bar-wrap">
+            <div class="load-track">
+              <div class="load-fill" id="barAC"></div>
+              <div class="load-threshold" title="Ngưỡng quá tải 8A"></div>
+            </div>
+          </div>
+          <div class="metric-foot"><span>Thang 0–10 A</span><span>Ngắt: 8 A</span></div>
+        </div>
+
+        <div class="card metric-card">
+          <div class="metric-top">
+            <span class="metric-label">Độ sáng môi trường</span>
+            <span class="metric-icon warm">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+            </span>
+          </div>
+          <div class="metric-value mono" id="lux">-- lux</div>
+          <div class="metric-foot"><span>Cảm biến LDR</span><span>Tối &lt; 200 lux</span></div>
+        </div>
+
+        <div class="card metric-card">
+          <div class="metric-top">
+            <span class="metric-label">Hiện diện phòng họp</span>
+            <span class="metric-icon green">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            </span>
+          </div>
+          <div class="metric-value" id="motion" style="font-size: 21px;">--</div>
+          <div class="metric-foot"><span>Cảm biến PIR</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ĐIỀU KHIỂN & TỰ ĐỘNG / KTX -->
+    <section class="grid main-split">
+      <div class="card">
+        <div class="section-head">
+          <h2 class="section-title">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
+            Điều khiển thiết bị
+          </h2>
+          <span class="badge" id="deviceSync">Chờ đồng bộ</span>
+        </div>
+
+        <div class="devices-grid">
+          <div class="device-card" id="card-projector">
+            <div class="device-info">
+              <div class="device-name">Máy chiếu</div>
+              <span class="device-status" id="st-projector">Chưa rõ trạng thái</span>
+            </div>
+            <button type="button" class="switch-btn off" data-dev="projector" aria-label="Bật tắt máy chiếu" disabled></button>
+          </div>
+
+          <div class="device-card" id="card-ac">
+            <div class="device-info">
+              <div class="device-name">Điều hòa</div>
+              <span class="device-status" id="st-ac">Chưa rõ trạng thái</span>
+            </div>
+            <button type="button" class="switch-btn off" data-dev="ac" aria-label="Bật tắt điều hòa" disabled></button>
+          </div>
+
+          <div class="device-card" id="card-light">
+            <div class="device-info">
+              <div class="device-name">Đèn phòng họp</div>
+              <span class="device-status" id="st-light">Chưa rõ trạng thái</span>
+            </div>
+            <button type="button" class="switch-btn off" data-dev="light" aria-label="Bật tắt đèn phòng họp" disabled></button>
+          </div>
+
+          <div class="device-card" id="card-dormLight">
+            <div class="device-info">
+              <div class="device-name">Đèn KTX</div>
+              <span class="device-status" id="st-dormLight">Chưa rõ trạng thái</span>
+            </div>
+            <button type="button" class="switch-btn off" data-dev="dormLight" aria-label="Bật tắt đèn KTX" disabled></button>
+          </div>
+
+          <div class="device-card" id="card-dormFan">
+            <div class="device-info">
+              <div class="device-name">Quạt KTX</div>
+              <span class="device-status" id="st-dormFan">Chưa rõ trạng thái</span>
+            </div>
+            <button type="button" class="switch-btn off" data-dev="dormFan" aria-label="Bật tắt quạt KTX" disabled></button>
+          </div>
+
+          <div class="device-card" id="card-pump">
+            <div class="device-info">
+              <div class="device-name">Máy bơm KTX</div>
+              <span class="device-status" id="st-pump">Chưa rõ trạng thái</span>
+            </div>
+            <button type="button" class="switch-btn off" data-dev="pump" aria-label="Bật tắt máy bơm KTX" disabled></button>
+          </div>
+        </div>
+
+        <p class="note">Gạt công tắc để gửi lệnh JSON qua MQTT. Trạng thái hiển thị được đồng bộ lại trực tiếp từ bản tin <span class="mono">/status</span> của ESP32.</p>
+      </div>
+
+      <div class="card">
+        <div class="section-head">
+          <h2 class="section-title">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            Tự động hóa &amp; Bể nước KTX
+          </h2>
+        </div>
+
+        <div class="mode-list">
+          <div class="mode-row">
+            <div>
+              <strong>Đèn tự động</strong>
+              <small>Bật khi có người (PIR) và trời tối (LDR)</small>
+            </div>
+            <button type="button" class="mode-pill-btn off" data-mode="lightAuto" disabled>AUTO OFF</button>
+          </div>
+
+          <div class="mode-row">
+            <div>
+              <strong>Tự tắt phòng trống</strong>
+              <small>Ngắt máy chiếu &amp; điều hòa sau 30s không người</small>
+            </div>
+            <button type="button" class="mode-pill-btn off" data-mode="roomAuto" disabled>AUTO OFF</button>
+          </div>
+
+          <div class="mode-row">
+            <div>
+              <strong>Bơm nước tự động</strong>
+              <small>Bật ≤ 20% · Tắt ≥ 95% · Chống tràn ≥ 98%</small>
+            </div>
+            <button type="button" class="mode-pill-btn off" data-mode="pumpAuto" disabled>AUTO OFF</button>
+          </div>
+        </div>
+
+        <div class="dorm-box">
+          <div class="tank-visual" title="Mô phỏng mực nước bể KTX">
+            <div class="tank-water" id="tankWater"></div>
+            <div class="tank-overlay-pct mono" id="tankOverlay">--%</div>
+          </div>
+
+          <div class="tank-stats">
+            <div class="mini-stat">
+              <div class="label">Mực nước bể</div>
+              <div class="val mono" id="tankLevel">-- %</div>
+              <div class="hint">Chiều cao bể: 200 cm</div>
+            </div>
+            <div class="mini-stat">
+              <div class="label">Khoảng cách</div>
+              <div class="val mono" id="tankDist">-- cm</div>
+              <div class="hint">Cảm biến HC-SR04</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ĐIỂM DANH & CẢNH BÁO -->
+    <section class="grid two-col">
+      <div class="card">
+        <div class="section-head">
+          <h2 class="section-title">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04l.054-.09A13.916 13.916 0 0 0 8 11a4 4 0 1 1 8 0c0 1.017-.07 2.019-.203 3m-2.118 6.844A21.88 21.88 0 0 0 15.171 17m3.839 1.132c.645-2.266.99-4.659.99-7.132A8 8 0 0 0 8 4.07M3 15.364c.64-1.319 1-2.8 1-4.364 0-1.457.39-2.823 1.07-4"/></svg>
+            Lịch sử điểm danh vân tay
+          </h2>
+          <span class="badge" id="attendanceCount">0 lượt</span>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Thời gian</th>
+                <th>Sinh viên</th>
+                <th>MSSV</th>
+                <th>Kết quả</th>
+              </tr>
+            </thead>
+            <tbody id="attendanceRows">
+              <tr>
+                <td colspan="4" class="empty">Chưa có dữ liệu điểm danh</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note">Trên Wokwi, vân tay được mô phỏng bằng 3 nút nhấn ở chân GPIO 4 (ID 1), GPIO 16 (ID 2) và GPIO 17 (chưa đăng ký).</p>
+      </div>
+
+      <div class="card">
+        <div class="section-head">
+          <h2 class="section-title">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            Cảnh báo hệ thống
+          </h2>
+          <button type="button" id="clearAlerts" class="btn-ghost">Xóa danh sách</button>
+        </div>
+        <div id="alerts" class="alert-list">
+          <div class="empty">Chưa nhận cảnh báo nào</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- THÔNG TIN KẾT NỐI -->
+    <section class="card">
+      <div class="section-head">
+        <h2 class="section-title">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+          Thông tin kết nối MQTT
+        </h2>
+      </div>
+      <div class="info-grid">
+        <div class="info-item">
+          <span>Broker MQTT</span>
+          <strong class="mono">broker.hivemq.com:8884</strong>
+        </div>
+        <div class="info-item">
+          <span>Topic gốc</span>
+          <strong class="mono" id="baseTopicText">--</strong>
+        </div>
+        <div class="info-item">
+          <span>Thời gian ESP32</span>
+          <strong class="mono" id="espTime">Chưa có dữ liệu</strong>
+        </div>
+        <div class="info-item">
+          <span>Uptime ESP32</span>
+          <strong class="mono" id="espUptime">--</strong>
+        </div>
+      </div>
+      <p class="note">Lưu ý: Broker công cộng không bảo đảm tính riêng tư. Không sử dụng hệ thống mô phỏng này để đóng/ngắt tải điện thực tế nếu chưa có mạch cách ly và kiểm định an toàn.</p>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      // PHẢI khớp với TOPIC_BASE trong sketch.ino của ESP32
+      const TOPIC_BASE = "tkhtnhung/duy/lab2_smartuni";
+      const MQTT_URL = "wss://broker.hivemq.com:8884/mqtt";
+
+      const $ = id => document.getElementById(id);
+      const topics = {
+        status: `${TOPIC_BASE}/status`,
+        attendance: `${TOPIC_BASE}/attendance`,
+        alert: `${TOPIC_BASE}/alert`,
+        online: `${TOPIC_BASE}/online`,
+        cmd: `${TOPIC_BASE}/cmd`
+      };
+
+      $("baseTopicText").textContent = TOPIC_BASE;
+
+      let client = null;
+      let lastStatusAt = 0;
+      let onlineMessageSeen = false;
+      let attendance = [];
+      let alertItems = [];
+
+      function toast(message) {
+        const el = $("toast");
+        el.textContent = message;
+        el.classList.add("show");
+        clearTimeout(toast.timer);
+        toast.timer = setTimeout(() => el.classList.remove("show"), 3200);
+      }
+
+      function setConnection(connected) {
+        $("mqttDot").className = "dot " + (connected ? "ok" : "bad");
+        $("mqttLabel").textContent = connected ? "MQTT đã kết nối" : "MQTT mất kết nối";
+        document.querySelectorAll("button[data-dev], button[data-mode], #resetEnergy")
+          .forEach(b => b.disabled = !connected);
+      }
+
+      function fmt(value, digits = 1) {
+        const n = Number(value);
+        return Number.isFinite(n) ? n.toFixed(digits) : "--";
+      }
+
+      function fmtUptime(sec) {
+        const s = Number(sec);
+        if (!Number.isFinite(s) || s < 0) return "--";
+        const h = Math.floor(s / 3600);
+        const m = Math.floor((s % 3600) / 60);
+        const r = Math.floor(s % 60);
+        return [h, m, r].map(v => String(v).padStart(2, "0")).join(":");
+      }
+
+      function setText(id, value) {
+        const el = $(id);
+        if (el) el.textContent = value;
+      }
+
+      function updateLoadBar(barId, amps) {
+        const el = $(barId);
+        if (!el) return;
+        const val = Number(amps);
+        const pct = Number.isFinite(val) ? Math.min(100, Math.max(0, (val / 10) * 100)) : 0;
+        el.style.width = pct.toFixed(1) + "%";
+        el.classList.remove("warn", "danger");
+        if (val >= 8) el.classList.add("danger");
+        else if (val >= 6) el.classList.add("warn");
+      }
+
+      function updateWaterVisual(level) {
+        const val = Number(level);
+        const clamped = Number.isFinite(val) ? Math.min(100, Math.max(0, val)) : 0;
+        const water = $("tankWater");
+        water.style.height = clamped.toFixed(1) + "%";
+        water.classList.remove("low", "full", "overflow");
+        if (clamped >= 98) water.classList.add("overflow");
+        else if (clamped >= 95) water.classList.add("full");
+        else if (clamped <= 20) water.classList.add("low");
+        setText("tankOverlay", Number.isFinite(val) ? `${Math.round(clamped)}%` : "--%");
+      }
+
+      function renderStatus(d) {
+        lastStatusAt = Date.now();
+        setText("lastUpdate", "Cập nhật: " + new Date().toLocaleTimeString("vi-VN"));
+        setText("espTime", d.time || "Không có thời gian");
+        setText("espUptime", fmtUptime(d.uptime));
+
+        const m = d.meeting || {};
+        const dorm = d.dorm || {};
+        const dev = d.dev || {};
+        const mode = d.mode || {};
+
+        setText("temp", Number.isFinite(Number(m.temp)) ? fmt(m.temp) + " °C" : "-- °C");
+        setText("hum", Number.isFinite(Number(m.hum)) ? fmt(m.hum, 0) + " %" : "-- %");
+        setText("power", fmt(m.power, 1) + " W");
+        setText("energy", fmt(m.energyWh, 3) + " Wh");
+        setText("iProj", fmt(m.iProj, 2) + " A");
+        setText("iAC", fmt(m.iAC, 2) + " A");
+        setText("lux", fmt(m.lux, 0) + " lux");
+
+        const motionEl = $("motion");
+        if (m.motion) {
+          motionEl.textContent = "Có người";
+          motionEl.style.color = "var(--green)";
+        } else {
+          motionEl.textContent = "Phòng trống";
+          motionEl.style.color = "var(--muted)";
+        }
+
+        updateLoadBar("barProj", m.iProj);
+        updateLoadBar("barAC", m.iAC);
+
+        setText("tankLevel", fmt(dorm.level, 1) + " %");
+        setText("tankDist", fmt(dorm.distance, 1) + " cm");
+        updateWaterVisual(dorm.level);
+
+        document.querySelectorAll("button[data-dev]").forEach(btn => {
+          const key = btn.dataset.dev;
+          const on = !!dev[key];
+          btn.classList.toggle("on", on);
+          btn.classList.toggle("off", !on);
+          btn.dataset.state = on ? "1" : "0";
+          const card = $("card-" + key);
+          if (card) card.classList.toggle("is-on", on);
+          setText("st-" + key, on ? "Đang bật" : "Đang tắt");
+        });
+
+        document.querySelectorAll("button[data-mode]").forEach(btn => {
+          const key = btn.dataset.mode;
+          const on = !!mode[key];
+          btn.textContent = on ? "AUTO ON" : "AUTO OFF";
+          btn.classList.toggle("on", on);
+          btn.classList.toggle("off", !on);
+          btn.dataset.state = on ? "1" : "0";
+        });
+
+        const sync = $("deviceSync");
+        sync.textContent = "Đã đồng bộ";
+        sync.className = "badge good";
+      }
+
+      function escapeHtml(value) {
+        return String(value).replace(/[&<>"']/g, c => ({
+          "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+        }[c]));
+      }
+
+      function renderAttendance() {
+        setText("attendanceCount", attendance.length + " lượt");
+        const tbody = $("attendanceRows");
+        if (!attendance.length) {
+          tbody.innerHTML = '<tr><td colspan="4" class="empty">Chưa có dữ liệu điểm danh</td></tr>';
+          return;
+        }
+        tbody.innerHTML = attendance.map(a => {
+          const result = a.status || (a.ok ? "Có mặt" : "Không hợp lệ");
+          const cls = a.ok ? (a.dup ? "warn" : "good") : "danger";
+          return `
+            <tr>
+              <td class="mono">${escapeHtml(a.time || "--")}</td>
+              <td><strong>${escapeHtml(a.name || (a.ok ? "Sinh viên" : "Không xác định"))}</strong></td>
+              <td class="mono">${escapeHtml(a.mssv || "--")}</td>
+              <td><span class="badge ${cls}">${escapeHtml(result)}</span></td>
+            </tr>`;
+        }).join("");
+      }
+
+      function renderAlerts() {
+        const box = $("alerts");
+        if (!alertItems.length) {
+          box.innerHTML = '<div class="empty">Chưa nhận cảnh báo nào</div>';
+          return;
+        }
+        box.innerHTML = alertItems.map(a => {
+          const level = a.level === "danger" ? "danger" : a.level === "warning" ? "warning" : "info";
+          return `
+            <div class="alert-item ${level}">
+              <div class="alert-meta">
+                <span class="mono">${escapeHtml(a.time || "--")}</span>
+                <strong>${escapeHtml(level.toUpperCase())}</strong>
+              </div>
+              <div class="alert-msg">${escapeHtml(a.msg || "Cảnh báo không có nội dung")}</div>
+            </div>`;
+        }).join("");
+      }
+
+      function publishCommand(obj) {
+        if (!client || !client.connected) {
+          toast("Chưa kết nối MQTT.");
+          return;
+        }
+        client.publish(topics.cmd, JSON.stringify(obj), { qos: 0, retain: false }, err => {
+          if (err) toast("Gửi lệnh thất bại: " + err.message);
+          else toast("Đã gửi lệnh: " + JSON.stringify(obj));
+        });
+      }
+
+      document.querySelectorAll("button[data-dev]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const next = btn.dataset.state !== "1";
+          if (btn.dataset.dev === "pump" && next) {
+            if (!confirm("Gửi lệnh bật máy bơm? Chỉ thử trên mô phỏng và kiểm tra mực nước trước khi thao tác.")) return;
+          }
+          publishCommand({ dev: btn.dataset.dev, state: next });
+        });
+      });
+
+      document.querySelectorAll("button[data-mode]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          publishCommand({ mode: btn.dataset.mode, state: btn.dataset.state !== "1" });
+        });
+      });
+
+      $("resetEnergy").addEventListener("click", () => {
+        if (confirm("Đặt lại bộ đếm điện năng Wh trên ESP32?")) {
+          publishCommand({ action: "resetEnergy" });
+        }
+      });
+
+      $("clearAlerts").addEventListener("click", () => {
+        alertItems = [];
+        renderAlerts();
+      });
+
+      if (!window.mqtt) {
+        setConnection(false);
+        toast("Không tải được thư viện MQTT.js. Kiểm tra kết nối Internet.");
+        return;
+      }
+
+      const clientId = "hvktmm-web-" + Math.random().toString(16).slice(2, 10);
+      client = mqtt.connect(MQTT_URL, {
+        clientId,
+        clean: true,
+        connectTimeout: 10000,
+        reconnectPeriod: 3000,
+        keepalive: 30
+      });
+
+      client.on("connect", () => {
+        setConnection(true);
+        toast("Đã kết nối broker MQTT.");
+        client.subscribe([topics.status, topics.attendance, topics.alert, topics.online], { qos: 0 }, err => {
+          if (err) toast("Không đăng ký được topic: " + err.message);
+        });
+      });
+
+      client.on("reconnect", () => setText("mqttLabel", "Đang kết nối lại MQTT…"));
+      client.on("offline", () => setConnection(false));
+      client.on("close", () => setConnection(false));
+      client.on("error", err => {
+        console.warn("MQTT error:", err);
+        setConnection(false);
+      });
+
+      client.on("message", (topic, payload) => {
+        const raw = payload.toString();
+        if (topic === topics.online) {
+          onlineMessageSeen = true;
+          const isOnline = raw.trim() === "1";
+          $("espDot").className = "dot " + (isOnline ? "ok" : "bad");
+          setText("espLabel", isOnline ? "ESP32 online" : "ESP32 offline");
+          return;
+        }
+        let d;
+        try {
+          d = JSON.parse(raw);
+        } catch (e) {
+          console.warn("JSON không hợp lệ:", topic, raw);
+          return;
+        }
+        if (topic === topics.status) {
+          renderStatus(d);
+        } else if (topic === topics.attendance) {
+          attendance.unshift(d);
+          attendance = attendance.slice(0, 30);
+          renderAttendance();
+        } else if (topic === topics.alert) {
+          alertItems.unshift(d);
+          alertItems = alertItems.slice(0, 30);
+          renderAlerts();
+          if (d.level === "danger") toast("CẢNH BÁO: " + (d.msg || ""));
+        }
+      });
+
+      setInterval(() => {
+        if (lastStatusAt && Date.now() - lastStatusAt > 8000) {
+          const sync = $("deviceSync");
+          sync.textContent = "Dữ liệu đã cũ";
+          sync.className = "badge warn";
+        }
+        if (!onlineMessageSeen && lastStatusAt && Date.now() - lastStatusAt < 8000) {
+          $("espDot").className = "dot ok";
+          setText("espLabel", "ESP32 đang gửi dữ liệu");
+        }
+      }, 2000);
+    })();
+  </script>
+</body>
+
+</html>
