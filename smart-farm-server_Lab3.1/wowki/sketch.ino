@@ -18,7 +18,7 @@
 #define MQTT_HOST     "broker.hivemq.com"
 #define MQTT_PORT     1883
 
-#define FARM_ID       "hieu"
+#define FARM_ID       "duy"
 #define BASE_TOPIC    "tkhtnhung/" FARM_ID "/lab3.1_smartfarm"
 
 /* ------------------------------- CHAN GPIO -------------------------------- */

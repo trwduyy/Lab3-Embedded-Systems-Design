@@ -62,7 +62,7 @@ Hệ thống **Quản lý nông trại thông minh (Smart Farm)** được thi�
 Chương trình trên ESP32 được tổ chức theo kiến trúc **lập trình hướng sự kiện kết hợp đa nhiệm bất đồng bộ (Non-blocking)** dùng hàm `millis()`, tuyệt đối không dùng hàm `delay()` trong vòng lặp chính để tránh làm nghẽn việc nhận bản tin MQTT.
 
 ### 3.1. Cấu trúc dữ liệu và các topic MQTT
-* **Định danh kênh truyền:** Sử dụng hằng số `BASE_TOPIC` (`tkhtnhung/hieu/lab3.1_smartfarm`) làm gốc cho 4 kênh con:
+* **Định danh kênh truyền:** Sử dụng hằng số `BASE_TOPIC` (`tkhtnhung/duy/lab3.1_smartfarm`) làm gốc cho 4 kênh con:
   * `/telemetry`: Gửi dữ liệu cảm biến định kỳ.
   * `/state`: Gửi trạng thái thiết bị ngay khi có sự thay đổi (kèm cờ `retain = true` để Broker lưu trạng thái cuối cùng).
   * `/cmd`: Lắng nghe lệnh điều khiển từ Server gửi xuống.
@@ -124,7 +124,7 @@ File `server.js` đóng vai trò **cầu nối giao thức (Protocol Bridge)** c
 ### 4.3. Hàm điều phối lệnh `dispatchCommand(rawCmd)`
 * Kiểm tra kết nối MQTT trước khi gửi; nếu broker đang mất kết nối sẽ trả về thông báo lỗi rõ ràng cho giao diện hiển thị Toast.
 * **Gộp lệnh thông minh (Command Coalescing):** Nếu hệ thống đang ở chế độ `auto` mà người dùng bấm bật/tắt một thiết bị bất kỳ trên Web, hàm tự động chèn thêm `"mode": "manual"` vào cùng một gói JSON (ví dụ `{"mode":"manual","pump":1}`) để ESP32 chuyển chế độ và thực thi lệnh chỉ trong 1 gói tin duy nhất.
-* Đóng gói JSON gọn nhẹ và phát hành xuống topic `tkhtnhung/hieu/lab3.1_smartfarm/cmd` với `QoS 0` để đạt tốc độ truyền nhanh nhất.
+* Đóng gói JSON gọn nhẹ và phát hành xuống topic `tkhtnhung/duy/lab3.1_smartfarm/cmd` với `QoS 0` để đạt tốc độ truyền nhanh nhất.
 
 ---
 
@@ -141,7 +141,7 @@ Ví dụ: Người dùng **gạt công tắc mưa** sang trái (hoặc xoay bi�
    * Hàm `applyDevices()` xuất xung PWM đưa cánh tay động cơ `Servo` trên Wokwi quay góc `90°` và ngắt `Relay 1` (tắt LED xanh máy bơm).
    * Vì trạng thái thiết bị vừa thay đổi, ESP32 gọi `publishState()` gửi gói JSON `{"mode":"auto","pump":false,...,"roof":90}` lên topic `/state`.
 3. **Bước 3 – Gửi dữ liệu cảm biến tức thời lên MQTT Broker:**
-   * Vì phát hiện `prevRain != sv.rain`, vòng lặp `loop()` không chờ hết chu kỳ 2 giây mà gọi ngay `publishTelemetry()`, đóng gói chuỗi JSON chứa `"rain": true` và gửi qua Wi-Fi ảo `Wokwi-GUEST` tới `broker.hivemq.com:1883` tại topic `tkhtnhung/hieu/lab3.1_smartfarm/telemetry`.
+   * Vì phát hiện `prevRain != sv.rain`, vòng lặp `loop()` không chờ hết chu kỳ 2 giây mà gọi ngay `publishTelemetry()`, đóng gói chuỗi JSON chứa `"rain": true` và gửi qua Wi-Fi ảo `Wokwi-GUEST` tới `broker.hivemq.com:1883` tại topic `tkhtnhung/duy/lab3.1_smartfarm/telemetry`.
 4. **Bước 4 – Server Node.js tiếp nhận và xử lý:**
    * `mqttClient` trong `server.js` (đã subscribe sẵn topic `/telemetry` và `/state`) nhận bản tin ngay khi Broker định tuyến tới.
    * Server phân tích cú pháp JSON (`JSON.parse`), cập nhật đối tượng `state` trong RAM, lưu thêm một điểm dữ liệu mới vào mảng `history` và ghi nhận mốc thời gian `lastPacketTs`.
@@ -155,7 +155,7 @@ Ví dụ: Người dùng **gạt công tắc Bơm tưới nước** sang vị tr
 1. **Bước 1 – Phản hồi giao diện tức thời (Optimistic UI):**
    * Ngay khi người dùng chạm vào thẻ *Bơm tưới nước*, hàm `toggleDev('pump')` trên trình duyệt cập nhật ngay hiệu ứng nút gạt sang màu xanh để tạo cảm giác phản hồi tức thì, đồng thời phát sự kiện WebSocket `socket.emit('cmd', { mode: 'manual', pump: 1 })` tới Server Node.js.
 2. **Bước 2 – Server kiểm tra và phát lệnh qua MQTT:**
-   * Hàm `dispatchCommand()` trong `server.js` nhận yêu cầu, chuẩn hóa dữ liệu thành chuỗi JSON tối giản `{"mode":"manual","pump":1}` và gọi `mqttClient.publish()` gửi xuống topic `tkhtnhung/hieu/lab3.1_smartfarm/cmd`.
+   * Hàm `dispatchCommand()` trong `server.js` nhận yêu cầu, chuẩn hóa dữ liệu thành chuỗi JSON tối giản `{"mode":"manual","pump":1}` và gọi `mqttClient.publish()` gửi xuống topic `tkhtnhung/duy/lab3.1_smartfarm/cmd`.
 3. **Bước 3 – ESP32 nhận lệnh và điều khiển phần cứng:**
    * Hàm `mqtt.loop()` trên ESP32 nhận bản tin từ Broker và tự động kích hoạt hàm callback `onMqttMessage()`.
    * Hàm `onMqttMessage()` giải mã JSON, chuyển `autoMode = false`, đặt `dev.pump = true` và gọi `applyDevices()` để xuất mức điện áp cao (`HIGH`) ra chân `GPIO 25`.

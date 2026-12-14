@@ -7,10 +7,10 @@ const compression = require('compression');
 const mqtt = require('mqtt');
 const { Server } = require('socket.io');
 
-// ====== CẤU HÌNH (KHỚP VỚI FARM_ID = "hieu" TRÊN WOKWI) ======
+// ====== CẤU HÌNH (KHỚP VỚI FARM_ID = "duy" TRÊN WOKWI) ======
 const PORT       = process.env.PORT || 3000;
 const MQTT_URL   = process.env.MQTT_URL || 'mqtt://broker.hivemq.com:1883';
-const FARM_ID    = process.env.FARM_ID || 'hieu';
+const FARM_ID    = process.env.FARM_ID || 'duy';
 const BASE_TOPIC = `tkhtnhung/${FARM_ID}/lab3.1_smartfarm`;
 
 const TOPIC_TELEMETRY = `${BASE_TOPIC}/telemetry`;
