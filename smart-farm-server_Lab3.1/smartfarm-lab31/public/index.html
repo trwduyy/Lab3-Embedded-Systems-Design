@@ -4,517 +4,296 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Quản Lý Nông Trại Thông Minh</title>
-
-  <!-- Fonts -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="/socket.io/socket.io.js"></script>
-
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
-            mono: ['"JetBrains Mono"', 'monospace'],
-          },
-        },
-      },
-    };
-  </script>
-
-  <style>
-    body {
-      background-color: #f0f6f2;
-      background-image:
-        radial-gradient(at 0% 0%, rgba(16, 185, 129, 0.12) 0px, transparent 48%),
-        radial-gradient(at 100% 0%, rgba(14, 165, 233, 0.10) 0px, transparent 45%),
-        radial-gradient(at 80% 100%, rgba(245, 158, 11, 0.08) 0px, transparent 45%);
-      background-attachment: fixed;
-    }
-
-    .glass-card {
-      background: rgba(255, 255, 255, 0.88);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border: 1px solid rgba(255, 255, 255, 0.9);
-      box-shadow:
-        0 10px 30px -12px rgba(15, 23, 42, 0.08),
-        0 2px 6px -1px rgba(15, 23, 42, 0.04);
-    }
-
-    @keyframes spinSlow {
-      from { transform: rotate(0deg); }
-      to { transform: rotate(360deg); }
-    }
-    .animate-spin-slow {
-      animation: spinSlow 1.5s linear infinite;
-    }
-
-    @keyframes toastIn {
-      from { opacity: 0; transform: translateY(-10px) scale(0.96); }
-      to { opacity: 1; transform: translateY(0) scale(1); }
-    }
-    .toast-enter {
-      animation: toastIn 0.25s ease-out forwards;
-    }
-
-    /* Custom Range Sliders */
-    input[type="range"].farm-range {
-      -webkit-appearance: none;
-      appearance: none;
-      height: 7px;
-      border-radius: 999px;
-      background: #e2e8f0;
-      outline: none;
-    }
-    input[type="range"].farm-range::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 18px;
-      height: 18px;
-      border-radius: 999px;
-      background: var(--thumb-color, #10b981);
-      border: 3px solid #ffffff;
-      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.22);
-      cursor: pointer;
-      transition: transform 0.15s ease, box-shadow 0.15s ease;
-    }
-    input[type="range"].farm-range::-webkit-slider-thumb:hover {
-      transform: scale(1.15);
-      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.28);
-    }
-    input[type="range"].farm-range::-moz-range-thumb {
-      width: 18px;
-      height: 18px;
-      border-radius: 999px;
-      background: var(--thumb-color, #10b981);
-      border: 3px solid #ffffff;
-      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.22);
-      cursor: pointer;
-    }
-  </style>
 </head>
-<body class="text-slate-800 min-h-screen antialiased selection:bg-emerald-200 selection:text-emerald-900">
+<body class="bg-[#f4f8f5] text-slate-800 min-h-screen antialiased">
 
   <!-- Thông báo nổi (Toast) -->
-  <div id="toast" class="fixed top-5 right-5 z-50 hidden">
-    <div id="toastBox" class="toast-enter flex items-center gap-3 px-4 py-3 rounded-2xl shadow-xl backdrop-blur-md border bg-white/95 text-slate-800 text-sm font-semibold">
-      <span id="toastIcon" class="w-6 h-6 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0">✓</span>
+  <div id="toast" class="fixed top-5 right-5 z-50 hidden transform transition-all duration-300">
+    <div id="toastBox" class="flex items-center gap-3 px-4 py-3 rounded-2xl shadow-lg border bg-white text-slate-800 text-sm font-medium">
+      <span id="toastIcon" class="w-6 h-6 rounded-full flex items-center justify-center text-white text-xs font-bold">✓</span>
       <span id="toastMsg">Đã lưu cài đặt thành công!</span>
     </div>
   </div>
 
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+  <div class="max-w-6xl mx-auto px-4 py-6 space-y-6">
 
-    <!-- Thanh tiêu đề (Hero Header) -->
-    <header class="glass-card rounded-[28px] p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4 relative overflow-hidden">
-      <div class="absolute -right-12 -top-12 w-44 h-44 bg-emerald-400/10 rounded-full blur-2xl pointer-events-none"></div>
-
-      <div class="flex items-center gap-4 relative">
-        <div class="w-13 h-13 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-lg shadow-emerald-500/25 flex items-center justify-center shrink-0">
-          <svg class="w-7 h-7 sm:w-8 sm:h-8" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+    <!-- Thanh tiêu đề -->
+    <header class="bg-white border border-emerald-100 shadow-sm rounded-3xl p-5 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3.5">
+        <div class="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
+          <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 21c-4.97 0-9-4.03-9-9 0-4.97 4.03-9 9-9 1.66 0 3.22.45 4.56 1.24M12 21V11m0 0c0-3.31 2.69-6 6-6 0 3.31-2.69 6-6 6zm0 4c0-2.76-2.24-5-5-5 0 2.76 2.24 5 5 5z"/>
           </svg>
         </div>
         <div>
-          <div class="flex items-center gap-2">
-            <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">Nông Trại Thông Minh</h1>
-            <span class="hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100/80 text-emerald-700 tracking-wide uppercase">
-              Smart IoT
-            </span>
-          </div>
-          <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Giám sát vi khí hậu nhà vườn & tự động hóa chăm sóc thời gian thực</p>
+          <h1 class="text-xl sm:text-2xl font-bold text-slate-900">Nông Trại Thông Minh</h1>
+          <p class="text-sm text-slate-500">Theo dõi thời tiết vườn cây và chăm sóc từ xa</p>
         </div>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2.5 relative">
-        <span id="espBadge" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-xs font-bold bg-rose-50 text-rose-600 border border-rose-200/80 shadow-xs">
-          <span class="relative flex h-2.5 w-2.5">
-            <span id="espPing" class="hidden absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 animate-ping"></span>
-            <span id="espDot" class="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500"></span>
-          </span>
+      <div class="flex items-center gap-3">
+        <span id="espBadge" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-600 border border-rose-200">
+          <span id="espDot" class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
           <span id="espText">Chưa kết nối vườn</span>
         </span>
-
-        <span class="inline-flex items-center gap-1.5 text-xs font-mono font-semibold text-slate-600 bg-slate-100/90 border border-slate-200/80 px-3.5 py-2 rounded-full">
-          <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <circle cx="12" cy="12" r="9"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l3 2"/>
-          </svg>
-          <span id="timeText">--:--:--</span>
-        </span>
+        <span id="timeText" class="text-xs text-slate-400 bg-slate-100 px-3 py-1.5 rounded-full">--:--:--</span>
       </div>
     </header>
 
     <!-- Cảnh báo khẩn cấp -->
-    <div id="alarmBox" class="hidden bg-gradient-to-r from-rose-500 to-red-600 text-white rounded-2xl px-5 py-4 flex flex-wrap items-center justify-between gap-3 shadow-lg shadow-rose-500/25">
-      <div class="flex items-center gap-3 font-bold text-sm sm:text-base">
-        <span class="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
-          <svg class="w-5 h-5 animate-bounce" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
-          </svg>
-        </span>
-        <div>
-          <p class="text-[11px] uppercase tracking-wider text-rose-100 font-semibold">Cảnh báo hệ thống</p>
-          <span id="alarmText">Cảnh báo</span>
-        </div>
+    <div id="alarmBox" class="hidden bg-rose-50 border border-rose-200 text-rose-700 rounded-2xl px-5 py-3.5 flex items-center justify-between shadow-sm">
+      <div class="flex items-center gap-3 font-semibold text-sm sm:text-base">
+        <span class="w-3 h-3 rounded-full bg-rose-500 animate-ping shrink-0"></span>
+        <span id="alarmText">Cảnh báo</span>
       </div>
-      <span class="inline-flex items-center gap-1.5 text-xs font-bold bg-white/20 backdrop-blur-xs text-white px-3.5 py-1.5 rounded-full">
-        <span class="w-2 h-2 rounded-full bg-white animate-ping"></span>
-        Đang báo động
-      </span>
+      <span class="text-xs font-semibold bg-rose-100 text-rose-700 px-3 py-1 rounded-full">Đang báo động</span>
     </div>
 
     <!-- 6 Thẻ thông số môi trường -->
-    <section class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
-      <!-- Nhiệt độ -->
-      <div class="glass-card rounded-3xl p-4 sm:p-5 hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
+    <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
+      <div class="bg-white border border-slate-200/80 shadow-sm rounded-2xl p-4">
         <div class="flex items-center justify-between">
-          <span class="text-xs font-semibold text-slate-500">Nhiệt độ</span>
-          <span class="w-9 h-9 rounded-2xl bg-gradient-to-br from-orange-100 to-rose-100 text-orange-600 flex items-center justify-center shadow-xs">
-            <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg>
+          <span class="text-xs font-medium text-slate-500">Nhiệt độ</span>
+          <span class="w-8 h-8 rounded-xl bg-orange-50 text-orange-500 flex items-center justify-center">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg>
           </span>
         </div>
-        <div class="mt-3">
-          <p class="text-2xl sm:text-[26px] font-bold font-mono tracking-tight text-slate-900">
-            <span id="vTemp">--</span><span class="text-sm font-sans font-semibold text-slate-400 ml-0.5">°C</span>
-          </p>
-          <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden mt-3">
-            <div id="barTemp" class="h-full rounded-full bg-gradient-to-r from-amber-400 to-orange-500 transition-all duration-500" style="width: 0%"></div>
-          </div>
-        </div>
+        <p class="text-2xl font-bold text-slate-800 mt-2"><span id="vTemp">--</span><span class="text-sm font-medium text-slate-400"> °C</span></p>
       </div>
 
-      <!-- Độ ẩm không khí -->
-      <div class="glass-card rounded-3xl p-4 sm:p-5 hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
+      <div class="bg-white border border-slate-200/80 shadow-sm rounded-2xl p-4">
         <div class="flex items-center justify-between">
-          <span class="text-xs font-semibold text-slate-500">Độ ẩm KK</span>
-          <span class="w-9 h-9 rounded-2xl bg-gradient-to-br from-sky-100 to-blue-100 text-sky-600 flex items-center justify-center shadow-xs">
-            <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
+          <span class="text-xs font-medium text-slate-500">Độ ẩm không khí</span>
+          <span class="w-8 h-8 rounded-xl bg-sky-50 text-sky-500 flex items-center justify-center">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
           </span>
         </div>
-        <div class="mt-3">
-          <p class="text-2xl sm:text-[26px] font-bold font-mono tracking-tight text-slate-900">
-            <span id="vHumi">--</span><span class="text-sm font-sans font-semibold text-slate-400 ml-0.5">%</span>
-          </p>
-          <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden mt-3">
-            <div id="barHumi" class="h-full rounded-full bg-gradient-to-r from-sky-400 to-blue-500 transition-all duration-500" style="width: 0%"></div>
-          </div>
-        </div>
+        <p class="text-2xl font-bold text-slate-800 mt-2"><span id="vHumi">--</span><span class="text-sm font-medium text-slate-400"> %</span></p>
       </div>
 
-      <!-- Độ ẩm đất -->
-      <div class="glass-card rounded-3xl p-4 sm:p-5 hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
+      <div class="bg-white border border-slate-200/80 shadow-sm rounded-2xl p-4">
         <div class="flex items-center justify-between">
-          <span class="text-xs font-semibold text-slate-500">Độ ẩm đất</span>
-          <span class="w-9 h-9 rounded-2xl bg-gradient-to-br from-emerald-100 to-teal-100 text-emerald-600 flex items-center justify-center shadow-xs">
-            <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 20h18M7 16c0-3 2-5 5-5s5 2 5 5M12 11V4"/></svg>
+          <span class="text-xs font-medium text-slate-500">Độ ẩm đất</span>
+          <span class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 20h18M7 16c0-3 2-5 5-5s5 2 5 5M12 11V4"/></svg>
           </span>
         </div>
-        <div class="mt-3">
-          <p class="text-2xl sm:text-[26px] font-bold font-mono tracking-tight text-slate-900">
-            <span id="vSoil">--</span><span class="text-sm font-sans font-semibold text-slate-400 ml-0.5">%</span>
-          </p>
-          <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden mt-3">
-            <div id="barSoil" class="h-full rounded-full bg-gradient-to-r from-emerald-400 to-teal-500 transition-all duration-500" style="width: 0%"></div>
-          </div>
-        </div>
+        <p class="text-2xl font-bold text-slate-800 mt-2"><span id="vSoil">--</span><span class="text-sm font-medium text-slate-400"> %</span></p>
       </div>
 
-      <!-- Ánh sáng -->
-      <div class="glass-card rounded-3xl p-4 sm:p-5 hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
+      <div class="bg-white border border-slate-200/80 shadow-sm rounded-2xl p-4">
         <div class="flex items-center justify-between">
-          <span class="text-xs font-semibold text-slate-500">Ánh sáng</span>
-          <span class="w-9 h-9 rounded-2xl bg-gradient-to-br from-amber-100 to-yellow-100 text-amber-600 flex items-center justify-center shadow-xs">
-            <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/></svg>
+          <span class="text-xs font-medium text-slate-500">Ánh sáng</span>
+          <span class="w-8 h-8 rounded-xl bg-amber-50 text-amber-500 flex items-center justify-center">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/></svg>
           </span>
         </div>
-        <div class="mt-3">
-          <p class="text-2xl sm:text-[26px] font-bold font-mono tracking-tight text-slate-900">
-            <span id="vLux">--</span><span class="text-xs font-sans font-semibold text-slate-400 ml-1">lux</span>
-          </p>
-          <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden mt-3">
-            <div id="barLux" class="h-full rounded-full bg-gradient-to-r from-yellow-400 to-amber-500 transition-all duration-500" style="width: 0%"></div>
-          </div>
-        </div>
+        <p class="text-2xl font-bold text-slate-800 mt-2"><span id="vLux">--</span><span class="text-sm font-medium text-slate-400"> lux</span></p>
       </div>
 
-      <!-- Nước trong bể -->
-      <div class="glass-card rounded-3xl p-4 sm:p-5 hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
+      <div class="bg-white border border-slate-200/80 shadow-sm rounded-2xl p-4">
         <div class="flex items-center justify-between">
-          <span class="text-xs font-semibold text-slate-500">Nước bể chứa</span>
-          <span class="w-9 h-9 rounded-2xl bg-gradient-to-br from-cyan-100 to-sky-100 text-cyan-600 flex items-center justify-center shadow-xs">
-            <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6zm0 6c4-2 8 2 16 0"/></svg>
+          <span class="text-xs font-medium text-slate-500">Nước trong bể</span>
+          <span class="w-8 h-8 rounded-xl bg-cyan-50 text-cyan-600 flex items-center justify-center">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6zm0 6c4-2 8 2 16 0"/></svg>
           </span>
         </div>
-        <div class="mt-3">
-          <p class="text-2xl sm:text-[26px] font-bold font-mono tracking-tight text-slate-900">
-            <span id="vTank">--</span><span class="text-sm font-sans font-semibold text-slate-400 ml-0.5">%</span>
-          </p>
-          <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden mt-3">
-            <div id="barTank" class="h-full rounded-full bg-gradient-to-r from-cyan-400 to-blue-500 transition-all duration-500" style="width: 0%"></div>
-          </div>
-        </div>
+        <p class="text-2xl font-bold text-slate-800 mt-2"><span id="vTank">--</span><span class="text-sm font-medium text-slate-400"> %</span></p>
       </div>
 
-      <!-- Thời tiết -->
-      <div id="cardRain" class="glass-card rounded-3xl p-4 sm:p-5 hover:-translate-y-0.5 transition-all duration-300 flex flex-col justify-between">
+      <div class="bg-white border border-slate-200/80 shadow-sm rounded-2xl p-4">
         <div class="flex items-center justify-between">
-          <span class="text-xs font-semibold text-slate-500">Thời tiết</span>
-          <span id="iconRainBox" class="w-9 h-9 rounded-2xl bg-gradient-to-br from-amber-100 to-orange-100 text-amber-500 flex items-center justify-center shadow-xs transition-colors">
-            <svg id="svgRainIcon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-              <circle cx="12" cy="12" r="4"/><path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/>
-            </svg>
+          <span class="text-xs font-medium text-slate-500">Thời tiết</span>
+          <span class="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-500 flex items-center justify-center">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z"/></svg>
           </span>
         </div>
-        <div class="mt-3">
-          <p id="vRain" class="text-xl font-extrabold text-slate-800">Tạnh ráo</p>
-          <p id="vRainSub" class="text-[11px] font-medium text-slate-400 mt-1.5">Cảm biến không phát hiện mưa</p>
-        </div>
+        <p id="vRain" class="text-xl font-bold text-slate-700 mt-2.5">Tạnh ráo</p>
       </div>
     </section>
 
     <!-- Khu vực Điều khiển & Cài đặt tự động -->
-    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
 
       <!-- Bảng điều khiển thiết bị (7 cột) -->
-      <div class="lg:col-span-7 glass-card rounded-[28px] p-6 sm:p-7 flex flex-col justify-between space-y-6">
-        <div class="space-y-6">
-          <div class="flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <h2 class="text-lg sm:text-xl font-extrabold text-slate-900">Điều khiển thiết bị</h2>
-              <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Chạm vào thẻ thiết bị để bật tắt nhanh hoặc chọn chế độ vận hành</p>
-            </div>
+      <div class="lg:col-span-7 bg-white border border-slate-200/80 shadow-sm rounded-3xl p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">Điều khiển thiết bị trong vườn</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Gạt nút trượt để bật tắt từng thiết bị hoặc chọn mức mái che</p>
+          </div>
 
-            <!-- Bộ chuyển chế độ -->
-            <div class="inline-flex rounded-2xl bg-slate-100/90 p-1.5 text-xs font-bold border border-slate-200/80 shadow-inner">
-              <button id="btnModeAuto" onclick="setMode('auto')" class="flex items-center gap-1.5 px-4 py-2 rounded-xl transition-all duration-200">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z"/></svg>
-                Tự động
-              </button>
-              <button id="btnModeManual" onclick="setMode('manual')" class="flex items-center gap-1.5 px-4 py-2 rounded-xl transition-all duration-200">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 1 0 0 4m0-4a2 2 0 1 1 0 4m-6 8a2 2 0 1 0 0-4m0 4a2 2 0 1 1 0-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 1 0 0-4m0 4a2 2 0 1 1 0-4m0 4v2m0-6V4"/></svg>
-                Thủ công
-              </button>
+          <div class="inline-flex rounded-2xl bg-slate-100 p-1 text-xs font-semibold border border-slate-200">
+            <button id="btnModeAuto" onclick="setMode('auto')" class="px-4 py-2 rounded-xl transition">Tự động chăm sóc</button>
+            <button id="btnModeManual" onclick="setMode('manual')" class="px-4 py-2 rounded-xl transition">Điều khiển tay</button>
+          </div>
+        </div>
+
+        <!-- 3 thẻ thiết bị có nút gạt trượt -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+          <!-- Bơm tưới -->
+          <div id="cardPump" onclick="toggleDev('pump')" role="switch" aria-checked="false" tabindex="0"
+            class="cursor-pointer select-none flex flex-col justify-between p-4 rounded-2xl border-2 border-slate-200 bg-slate-50/70 hover:border-emerald-300 transition">
+            <div class="flex items-center justify-between w-full">
+              <span class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
+              </span>
+              <!-- Công tắc trượt -->
+              <span id="swTrackPump" class="relative inline-flex h-7 w-12 shrink-0 items-center rounded-full bg-slate-300 transition-colors duration-200">
+                <span id="swKnobPump" class="inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform duration-200 translate-x-1"></span>
+              </span>
+            </div>
+            <div class="mt-4">
+              <p class="font-bold text-slate-800 text-base">Bơm tưới nước</p>
+              <p id="lblPump" class="text-xs font-semibold text-slate-500 mt-0.5">Đang tắt</p>
             </div>
           </div>
 
-          <!-- 3 thẻ thiết bị có nút gạt trượt -->
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <!-- Bơm tưới -->
-            <div id="cardPump" onclick="toggleDev('pump')"
-              onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleDev('pump')}"
-              role="switch" aria-checked="false" tabindex="0"
-              class="group cursor-pointer select-none flex flex-col justify-between p-5 rounded-3xl border-2 border-slate-200/80 bg-white/70 hover:border-emerald-300 transition-all duration-200">
-              <div class="flex items-center justify-between w-full">
-                <span id="iconBoxPump" class="w-11 h-11 rounded-2xl bg-emerald-100/80 text-emerald-600 flex items-center justify-center transition-all duration-300">
-                  <svg id="svgPump" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
-                </span>
-                <span id="swTrackPump" class="relative inline-flex h-7 w-12 shrink-0 items-center rounded-full bg-slate-300 transition-colors duration-200">
-                  <span id="swKnobPump" class="inline-block h-5 w-5 transform rounded-full bg-white shadow-md transition-transform duration-200 translate-x-1"></span>
-                </span>
-              </div>
-              <div class="mt-5">
-                <p class="font-bold text-slate-900 text-base">Bơm tưới</p>
-                <div class="flex items-center gap-1.5 mt-1">
-                  <span id="dotPump" class="w-1.5 h-1.5 rounded-full bg-slate-300"></span>
-                  <p id="lblPump" class="text-xs font-semibold text-slate-500">Đang tắt</p>
-                </div>
-              </div>
+          <!-- Đèn chiếu sáng -->
+          <div id="cardLight" onclick="toggleDev('light')" role="switch" aria-checked="false" tabindex="0"
+            class="cursor-pointer select-none flex flex-col justify-between p-4 rounded-2xl border-2 border-slate-200 bg-slate-50/70 hover:border-amber-300 transition">
+            <div class="flex items-center justify-between w-full">
+              <span class="w-10 h-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 18h6m-5 4h4M12 2a7 7 0 0 0-4 12.75V16h8v-1.25A7 7 0 0 0 12 2z"/></svg>
+              </span>
+              <!-- Công tắc trượt -->
+              <span id="swTrackLight" class="relative inline-flex h-7 w-12 shrink-0 items-center rounded-full bg-slate-300 transition-colors duration-200">
+                <span id="swKnobLight" class="inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform duration-200 translate-x-1"></span>
+              </span>
             </div>
-
-            <!-- Đèn chiếu sáng -->
-            <div id="cardLight" onclick="toggleDev('light')"
-              onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleDev('light')}"
-              role="switch" aria-checked="false" tabindex="0"
-              class="group cursor-pointer select-none flex flex-col justify-between p-5 rounded-3xl border-2 border-slate-200/80 bg-white/70 hover:border-amber-300 transition-all duration-200">
-              <div class="flex items-center justify-between w-full">
-                <span id="iconBoxLight" class="w-11 h-11 rounded-2xl bg-amber-100/80 text-amber-600 flex items-center justify-center transition-all duration-300">
-                  <svg id="svgLight" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 18h6m-5 4h4M12 2a7 7 0 0 0-4 12.75V16h8v-1.25A7 7 0 0 0 12 2z"/></svg>
-                </span>
-                <span id="swTrackLight" class="relative inline-flex h-7 w-12 shrink-0 items-center rounded-full bg-slate-300 transition-colors duration-200">
-                  <span id="swKnobLight" class="inline-block h-5 w-5 transform rounded-full bg-white shadow-md transition-transform duration-200 translate-x-1"></span>
-                </span>
-              </div>
-              <div class="mt-5">
-                <p class="font-bold text-slate-900 text-base">Đèn quang hợp</p>
-                <div class="flex items-center gap-1.5 mt-1">
-                  <span id="dotLight" class="w-1.5 h-1.5 rounded-full bg-slate-300"></span>
-                  <p id="lblLight" class="text-xs font-semibold text-slate-500">Đang tắt</p>
-                </div>
-              </div>
+            <div class="mt-4">
+              <p class="font-bold text-slate-800 text-base">Đèn chiếu sáng</p>
+              <p id="lblLight" class="text-xs font-semibold text-slate-500 mt-0.5">Đang tắt</p>
             </div>
+          </div>
 
-            <!-- Quạt làm mát -->
-            <div id="cardFan" onclick="toggleDev('fan')"
-              onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleDev('fan')}"
-              role="switch" aria-checked="false" tabindex="0"
-              class="group cursor-pointer select-none flex flex-col justify-between p-5 rounded-3xl border-2 border-slate-200/80 bg-white/70 hover:border-sky-300 transition-all duration-200">
-              <div class="flex items-center justify-between w-full">
-                <span id="iconBoxFan" class="w-11 h-11 rounded-2xl bg-sky-100/80 text-sky-600 flex items-center justify-center transition-all duration-300">
-                  <svg id="svgFan" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 12c2.5-2.5 6-2.5 6 0s-3.5 2.5-6 0zm0 0c-2.5 2.5-6 2.5-6 0s3.5-2.5 6 0zm0 0c-2.5-2.5-2.5-6 0-6s2.5 3.5 0 6zm0 0c2.5 2.5 2.5 6 0 6s-2.5-3.5 0-6z"/></svg>
-                </span>
-                <span id="swTrackFan" class="relative inline-flex h-7 w-12 shrink-0 items-center rounded-full bg-slate-300 transition-colors duration-200">
-                  <span id="swKnobFan" class="inline-block h-5 w-5 transform rounded-full bg-white shadow-md transition-transform duration-200 translate-x-1"></span>
-                </span>
-              </div>
-              <div class="mt-5">
-                <p class="font-bold text-slate-900 text-base">Quạt thông gió</p>
-                <div class="flex items-center gap-1.5 mt-1">
-                  <span id="dotFan" class="w-1.5 h-1.5 rounded-full bg-slate-300"></span>
-                  <p id="lblFan" class="text-xs font-semibold text-slate-500">Đang tắt</p>
-                </div>
-              </div>
+          <!-- Quạt làm mát -->
+          <div id="cardFan" onclick="toggleDev('fan')" role="switch" aria-checked="false" tabindex="0"
+            class="cursor-pointer select-none flex flex-col justify-between p-4 rounded-2xl border-2 border-slate-200 bg-slate-50/70 hover:border-sky-300 transition">
+            <div class="flex items-center justify-between w-full">
+              <span class="w-10 h-10 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 12c2.5-2.5 6-2.5 6 0s-3.5 2.5-6 0zm0 0c-2.5 2.5-6 2.5-6 0s3.5-2.5 6 0zm0 0c-2.5-2.5-2.5-6 0-6s2.5 3.5 0 6zm0 0c2.5 2.5 2.5 6 0 6s-2.5-3.5 0-6z"/></svg>
+              </span>
+              <!-- Công tắc trượt -->
+              <span id="swTrackFan" class="relative inline-flex h-7 w-12 shrink-0 items-center rounded-full bg-slate-300 transition-colors duration-200">
+                <span id="swKnobFan" class="inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform duration-200 translate-x-1"></span>
+              </span>
+            </div>
+            <div class="mt-4">
+              <p class="font-bold text-slate-800 text-base">Quạt làm mát</p>
+              <p id="lblFan" class="text-xs font-semibold text-slate-500 mt-0.5">Đang tắt</p>
             </div>
           </div>
         </div>
 
-        <!-- Mái che nắng mưa -->
-        <div class="bg-gradient-to-br from-slate-50/90 to-indigo-50/40 border border-slate-200/80 rounded-3xl p-5 space-y-4">
+        <!-- Mái che nắng mưa (4 nút mức độ, không thanh trượt) -->
+        <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 space-y-3.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-3">
-              <span class="w-10 h-10 rounded-2xl bg-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 10l9-6 9 6M4 10h16v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2zm2 4v6m12-6v6"/>
-                </svg>
-              </span>
-              <div>
-                <p class="font-bold text-slate-900 text-sm sm:text-base">Mái che nắng mưa</p>
-                <p class="text-xs text-slate-500 mt-0.5">
-                  Trạng thái: <span id="lblRoof" class="font-bold text-indigo-600">Đang mở</span>
-                </p>
-              </div>
+            <div>
+              <p class="font-bold text-slate-800 text-sm">Mái che nắng mưa</p>
+              <p class="text-xs text-slate-500 mt-0.5">
+                Trạng thái hiện tại: <span id="lblRoof" class="font-bold text-indigo-600">Đang mở</span>
+              </p>
             </div>
-            <span class="text-[11px] font-medium text-indigo-700/80 bg-indigo-100/70 px-3 py-1 rounded-full">
-              Tự đóng khi mưa / nắng gắt
-            </span>
-          </div>
-
-          <!-- Thanh mô phỏng độ che phủ mái -->
-          <div class="space-y-1.5">
-            <div class="flex justify-between text-[11px] font-semibold text-slate-400">
-              <span>Che phủ mái</span>
-              <span id="lblRoofCover" class="font-mono text-indigo-600">0%</span>
-            </div>
-            <div class="w-full h-2.5 bg-white border border-slate-200/80 rounded-full overflow-hidden p-0.5">
-              <div id="roofCoverBar" class="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 transition-all duration-500" style="width: 0%"></div>
-            </div>
+            <span class="text-xs text-slate-400">Tự đóng khi trời mưa hoặc nắng to</span>
           </div>
 
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
             <button id="btnRoofClose" onclick="setRoof(90)"
-              class="py-2.5 px-3 rounded-2xl text-xs sm:text-sm font-semibold border transition-all duration-200">
-              Đóng kín
+              class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold border transition">
+              Đóng
             </button>
             <button id="btnRoofAjar" onclick="setRoof(60)"
-              class="py-2.5 px-3 rounded-2xl text-xs sm:text-sm font-semibold border transition-all duration-200">
+              class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold border transition">
               Mở hé
             </button>
             <button id="btnRoofHalf" onclick="setRoof(45)"
-              class="py-2.5 px-3 rounded-2xl text-xs sm:text-sm font-semibold border transition-all duration-200">
+              class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold border transition">
               Mở 1 nửa
             </button>
             <button id="btnRoofOpen" onclick="setRoof(0)"
-              class="py-2.5 px-3 rounded-2xl text-xs sm:text-sm font-semibold border transition-all duration-200">
-              Mở hoàn toàn
+              class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold border transition">
+              Mở
             </button>
           </div>
         </div>
       </div>
 
       <!-- Cài đặt chăm sóc tự động (5 cột) -->
-      <div class="lg:col-span-5 glass-card rounded-[28px] p-6 sm:p-7 flex flex-col justify-between space-y-6">
-        <div class="space-y-5">
+      <div class="lg:col-span-5 bg-white border border-slate-200/80 shadow-sm rounded-3xl p-6 flex flex-col justify-between space-y-4">
+        <div class="space-y-4">
           <div>
-            <h2 class="text-lg sm:text-xl font-extrabold text-slate-900">Ngưỡng chăm sóc tự động</h2>
-            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Kéo thanh trượt để thiết lập quy tắc vận hành cho vườn</p>
+            <h2 class="text-lg font-bold text-slate-900">Cài đặt chăm sóc tự động</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Hệ thống tự vận hành thiết bị theo các mức bạn chọn</p>
           </div>
 
-          <div class="space-y-4 text-sm">
-            <!-- Ngưỡng độ ẩm đất -->
-            <div class="bg-slate-50/80 border border-slate-200/60 rounded-2xl p-3.5">
-              <div class="flex items-center justify-between text-xs mb-2">
-                <span class="font-semibold text-slate-700">Tưới nước khi đất khô dưới</span>
-                <span class="font-mono font-bold text-emerald-700 bg-emerald-100/80 px-2.5 py-0.5 rounded-lg"><span id="lblSoilMin">40</span>%</span>
+          <div class="space-y-3.5 text-sm">
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="font-medium text-slate-600">Tự tưới nước khi đất khô dưới</span>
+                <span class="font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md"><span id="lblSoilMin">40</span>%</span>
               </div>
-              <input id="inSoilMin" type="range" min="10" max="85" value="40"
-                class="w-full farm-range" style="--thumb-color: #10b981;"
+              <input id="inSoilMin" type="range" min="10" max="85" value="40" class="w-full accent-emerald-600 cursor-pointer"
                 oninput="document.getElementById('lblSoilMin').innerText=this.value" />
             </div>
 
-            <!-- Ngưỡng nhiệt độ -->
-            <div class="bg-slate-50/80 border border-slate-200/60 rounded-2xl p-3.5">
-              <div class="flex items-center justify-between text-xs mb-2">
-                <span class="font-semibold text-slate-700">Bật quạt khi trời nóng trên</span>
-                <span class="font-mono font-bold text-orange-700 bg-orange-100/80 px-2.5 py-0.5 rounded-lg"><span id="lblTempMax">33</span>°C</span>
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="font-medium text-slate-600">Tự bật quạt khi trời nóng trên</span>
+                <span class="font-bold text-orange-600 bg-orange-50 px-2 py-0.5 rounded-md"><span id="lblTempMax">33</span>°C</span>
               </div>
-              <input id="inTempMax" type="range" min="20" max="50" value="33"
-                class="w-full farm-range" style="--thumb-color: #f97316;"
+              <input id="inTempMax" type="range" min="20" max="50" value="33" class="w-full accent-orange-500 cursor-pointer"
                 oninput="document.getElementById('lblTempMax').innerText=this.value" />
             </div>
 
-            <!-- Ngưỡng bật đèn -->
-            <div class="bg-slate-50/80 border border-slate-200/60 rounded-2xl p-3.5">
-              <div class="flex items-center justify-between text-xs mb-2">
-                <span class="font-semibold text-slate-700">Bật đèn khi trời tối dưới</span>
-                <span class="font-mono font-bold text-amber-700 bg-amber-100/80 px-2.5 py-0.5 rounded-lg"><span id="lblLuxMin">300</span> lux</span>
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="font-medium text-slate-600">Tự bật đèn khi trời tối dưới</span>
+                <span class="font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-md"><span id="lblLuxMin">300</span> lux</span>
               </div>
-              <input id="inLuxMin" type="range" min="50" max="1000" step="50" value="300"
-                class="w-full farm-range" style="--thumb-color: #f59e0b;"
+              <input id="inLuxMin" type="range" min="50" max="1000" step="50" value="300" class="w-full accent-amber-500 cursor-pointer"
                 oninput="document.getElementById('lblLuxMin').innerText=this.value" />
             </div>
 
-            <!-- Ngưỡng đóng mái che -->
-            <div class="bg-slate-50/80 border border-slate-200/60 rounded-2xl p-3.5">
-              <div class="flex items-center justify-between text-xs mb-2">
-                <span class="font-semibold text-slate-700">Đóng mái che khi nắng trên</span>
-                <span class="font-mono font-bold text-indigo-700 bg-indigo-100/80 px-2.5 py-0.5 rounded-lg"><span id="lblLuxMax">1500</span> lux</span>
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="font-medium text-slate-600">Tự đóng mái che khi nắng to trên</span>
+                <span class="font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-md"><span id="lblLuxMax">1500</span> lux</span>
               </div>
-              <input id="inLuxMax" type="range" min="800" max="2000" step="50" value="1500"
-                class="w-full farm-range" style="--thumb-color: #6366f1;"
+              <input id="inLuxMax" type="range" min="800" max="2000" step="50" value="1500" class="w-full accent-indigo-600 cursor-pointer"
                 oninput="document.getElementById('lblLuxMax').innerText=this.value" />
             </div>
 
-            <!-- Ngưỡng cạn bể -->
-            <div class="bg-slate-50/80 border border-slate-200/60 rounded-2xl p-3.5">
-              <div class="flex items-center justify-between text-xs mb-2">
-                <span class="font-semibold text-slate-700">Ngừng bơm khi bể cạn dưới</span>
-                <span class="font-mono font-bold text-cyan-700 bg-cyan-100/80 px-2.5 py-0.5 rounded-lg"><span id="lblTankMin">20</span>%</span>
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="font-medium text-slate-600">Ngừng bơm khi bể nước cạn dưới</span>
+                <span class="font-bold text-cyan-600 bg-cyan-50 px-2 py-0.5 rounded-md"><span id="lblTankMin">20</span>%</span>
               </div>
-              <input id="inTankMin" type="range" min="5" max="60" value="20"
-                class="w-full farm-range" style="--thumb-color: #06b6d4;"
+              <input id="inTankMin" type="range" min="5" max="60" value="20" class="w-full accent-cyan-600 cursor-pointer"
                 oninput="document.getElementById('lblTankMin').innerText=this.value" />
             </div>
           </div>
         </div>
 
         <button id="btnSaveCfg" onclick="saveThresholds()"
-          class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 active:scale-[0.99] text-white font-bold text-sm shadow-lg shadow-emerald-600/25 transition-all duration-200 flex items-center justify-center gap-2">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
-          </svg>
-          <span id="btnSaveText">Lưu cài đặt tự động</span>
+          class="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white font-bold text-sm shadow-sm transition">
+          Lưu cài đặt tự động
         </button>
       </div>
     </section>
 
     <!-- Biểu đồ theo dõi -->
-    <section class="glass-card rounded-[28px] p-6 sm:p-7">
-      <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+    <section class="bg-white border border-slate-200/80 shadow-sm rounded-3xl p-6">
+      <div class="flex items-center justify-between mb-4">
         <div>
-          <h2 class="text-lg sm:text-xl font-extrabold text-slate-900">Biểu đồ diễn biến môi trường</h2>
-          <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Nhấn vào tên chỉ số trên chú thích để ẩn hoặc hiện từng đường dữ liệu</p>
+          <h2 class="text-lg font-bold text-slate-900">Biểu đồ theo dõi môi trường</h2>
+          <p class="text-xs text-slate-500">Diễn biến nhiệt độ và độ ẩm trong vườn</p>
         </div>
-        <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-3 py-1.5 rounded-full">
-          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-          Cập nhật trực tiếp
-        </span>
       </div>
-      <div class="h-72">
+      <div class="h-64">
         <canvas id="chart"></canvas>
       </div>
     </section>
@@ -535,12 +314,12 @@
 
       text.innerText = msg;
       if (isError) {
-        box.className  = 'toast-enter flex items-center gap-3 px-4 py-3 rounded-2xl shadow-xl backdrop-blur-md border border-rose-200 bg-rose-50/95 text-rose-800 text-sm font-semibold';
-        icon.className = 'w-6 h-6 rounded-full flex items-center justify-center bg-rose-500 text-white text-xs font-bold shrink-0';
+        box.className  = 'flex items-center gap-3 px-4 py-3 rounded-2xl shadow-lg border border-rose-200 bg-rose-50 text-rose-800 text-sm font-medium';
+        icon.className = 'w-6 h-6 rounded-full flex items-center justify-center bg-rose-500 text-white text-xs font-bold';
         icon.innerText = '!';
       } else {
-        box.className  = 'toast-enter flex items-center gap-3 px-4 py-3 rounded-2xl shadow-xl backdrop-blur-md border border-emerald-200 bg-white/95 text-slate-800 text-sm font-semibold';
-        icon.className = 'w-6 h-6 rounded-full flex items-center justify-center bg-emerald-500 text-white text-xs font-bold shrink-0';
+        box.className  = 'flex items-center gap-3 px-4 py-3 rounded-2xl shadow-lg border border-emerald-200 bg-white text-slate-800 text-sm font-medium';
+        icon.className = 'w-6 h-6 rounded-full flex items-center justify-center bg-emerald-500 text-white text-xs font-bold';
         icon.innerText = '✓';
       }
 
@@ -549,107 +328,27 @@
       toastTimer = setTimeout(() => toast.classList.add('hidden'), 3000);
     }
 
-    // ====== BIỂU ĐỒ NỀN SÁNG + GRADIENT ======
-    const chartCtx = document.getElementById('chart').getContext('2d');
-    function makeAreaGradient(hex) {
-      const g = chartCtx.createLinearGradient(0, 0, 0, 260);
-      g.addColorStop(0, hex + '2B');
-      g.addColorStop(1, hex + '00');
-      return g;
-    }
-
-    const chart = new Chart(chartCtx, {
+    // ====== BIỂU ĐỒ NỀN SÁNG ======
+    const chart = new Chart(document.getElementById('chart').getContext('2d'), {
       type: 'line',
       data: {
         labels: [],
         datasets: [
-          {
-            label: 'Nhiệt độ (°C)',
-            data: [],
-            borderColor: '#f97316',
-            backgroundColor: makeAreaGradient('#f97316'),
-            fill: true,
-            borderWidth: 2.5,
-            tension: 0.4,
-            pointRadius: 2,
-            pointHoverRadius: 5
-          },
-          {
-            label: 'Độ ẩm KK (%)',
-            data: [],
-            borderColor: '#0ea5e9',
-            backgroundColor: makeAreaGradient('#0ea5e9'),
-            fill: true,
-            borderWidth: 2.5,
-            tension: 0.4,
-            pointRadius: 2,
-            pointHoverRadius: 5
-          },
-          {
-            label: 'Độ ẩm đất (%)',
-            data: [],
-            borderColor: '#10b981',
-            backgroundColor: makeAreaGradient('#10b981'),
-            fill: true,
-            borderWidth: 2.5,
-            tension: 0.4,
-            pointRadius: 2,
-            pointHoverRadius: 5
-          },
-          {
-            label: 'Nước bể (%)',
-            data: [],
-            borderColor: '#06b6d4',
-            backgroundColor: makeAreaGradient('#06b6d4'),
-            fill: true,
-            borderWidth: 2.5,
-            tension: 0.4,
-            pointRadius: 2,
-            pointHoverRadius: 5
-          }
+          { label: 'Nhiệt độ (°C)', data: [], borderColor: '#f97316', backgroundColor: '#f97316', tension: 0.35, pointRadius: 2.5 },
+          { label: 'Độ ẩm KK (%)',  data: [], borderColor: '#0ea5e9', backgroundColor: '#0ea5e9', tension: 0.35, pointRadius: 2.5 },
+          { label: 'Độ ẩm đất (%)', data: [], borderColor: '#10b981', backgroundColor: '#10b981', tension: 0.35, pointRadius: 2.5 },
+          { label: 'Nước bể (%)',   data: [], borderColor: '#06b6d4', backgroundColor: '#06b6d4', tension: 0.35, pointRadius: 2.5 }
         ]
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
         animation: false,
-        interaction: { mode: 'index', intersect: false },
         scales: {
-          x: {
-            ticks: { color: '#64748b', maxTicksLimit: 8, font: { family: '"JetBrains Mono"', size: 11 } },
-            grid: { display: false }
-          },
-          y: {
-            min: 0,
-            max: 100,
-            ticks: { color: '#64748b', font: { family: '"JetBrains Mono"', size: 11 } },
-            grid: { color: '#e2e8f0', borderDash: [4, 4] }
-          }
+          x: { ticks: { color: '#64748b', maxTicksLimit: 8 }, grid: { color: '#f1f5f9' } },
+          y: { min: 0, max: 100, ticks: { color: '#64748b' }, grid: { color: '#f1f5f9' } }
         },
-        plugins: {
-          legend: {
-            position: 'top',
-            align: 'start',
-            labels: {
-              color: '#334155',
-              boxWidth: 10,
-              boxHeight: 10,
-              padding: 16,
-              usePointStyle: true,
-              pointStyle: 'circle',
-              font: { family: '"Plus Jakarta Sans"', size: 12, weight: '600' }
-            }
-          },
-          tooltip: {
-            backgroundColor: 'rgba(15, 23, 42, 0.92)',
-            titleColor: '#f8fafc',
-            bodyColor: '#e2e8f0',
-            padding: 12,
-            cornerRadius: 12,
-            displayColors: true,
-            boxPadding: 4
-          }
-        }
+        plugins: { legend: { labels: { color: '#334155', boxWidth: 12, usePointStyle: true } } }
       }
     });
 
@@ -667,45 +366,30 @@
     }
 
     // ====== CẬP NHẬT THẺ THIẾT BỊ + NÚT TRƯỢT ======
-    function styleDeviceSwitch(cfg) {
-      const card    = document.getElementById(cfg.cardId);
-      const track   = document.getElementById(cfg.trackId);
-      const knob    = document.getElementById(cfg.knobId);
-      const lbl     = document.getElementById(cfg.lblId);
-      const dot     = document.getElementById(cfg.dotId);
-      const iconBox = document.getElementById(cfg.iconBoxId);
-      const svg     = document.getElementById(cfg.svgId);
+    function styleDeviceSwitch(cardId, trackId, knobId, lblId, isOn, activeCard, activeTrack, activeText, onLabel) {
+      const card  = document.getElementById(cardId);
+      const track = document.getElementById(trackId);
+      const knob  = document.getElementById(knobId);
+      const lbl   = document.getElementById(lblId);
 
-      card.setAttribute('aria-checked', cfg.isOn ? 'true' : 'false');
-      card.className = `group cursor-pointer select-none flex flex-col justify-between p-5 rounded-3xl border-2 transition-all duration-200 ${
-        cfg.isOn
-          ? cfg.activeCard + ' shadow-md'
-          : 'border-slate-200/80 bg-white/70 hover:border-slate-300 hover:bg-white'
+      card.setAttribute('aria-checked', isOn ? 'true' : 'false');
+      card.className = `cursor-pointer select-none flex flex-col justify-between p-4 rounded-2xl border-2 transition ${
+        isOn ? activeCard : 'border-slate-200 bg-slate-50/70 hover:border-slate-300'
       }`;
       track.className = `relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors duration-200 ${
-        cfg.isOn ? cfg.activeTrack : 'bg-slate-300'
+        isOn ? activeTrack : 'bg-slate-300'
       }`;
-      knob.className = `inline-block h-5 w-5 transform rounded-full bg-white shadow-md transition-transform duration-200 ${
-        cfg.isOn ? 'translate-x-6' : 'translate-x-1'
+      knob.className = `inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform duration-200 ${
+        isOn ? 'translate-x-6' : 'translate-x-1'
       }`;
-      iconBox.className = `w-11 h-11 rounded-2xl flex items-center justify-center transition-all duration-300 ${
-        cfg.isOn ? cfg.activeIconBox : cfg.idleIconBox
-      }`;
-      dot.className = `w-1.5 h-1.5 rounded-full transition-colors ${
-        cfg.isOn ? cfg.activeDot : 'bg-slate-300'
-      }`;
-      lbl.innerText = cfg.isOn ? cfg.onLabel : 'Đang tắt';
-      lbl.className = `text-xs font-semibold ${cfg.isOn ? cfg.activeText : 'text-slate-500'}`;
-
-      if (cfg.svgActiveClass) {
-        svg.classList.toggle(cfg.svgActiveClass, Boolean(cfg.isOn));
-      }
+      lbl.innerText = isOn ? onLabel : 'Đang tắt';
+      lbl.className = `text-xs font-semibold mt-0.5 ${isOn ? activeText : 'text-slate-500'}`;
     }
 
     // ====== CẬP NHẬT 4 NÚT MÁI CHE ======
     function updateRoofButtons(angle) {
       let activeKey = 'open';
-      let statusText = 'Đang mở hoàn toàn';
+      let statusText = 'Đang mở';
 
       if (angle >= 80) {
         activeKey = 'close';
@@ -720,11 +404,6 @@
 
       document.getElementById('lblRoof').innerText = statusText;
 
-      const clamped = Math.max(0, Math.min(90, Number(angle) || 0));
-      const coverPct = Math.round((clamped / 90) * 100);
-      document.getElementById('lblRoofCover').innerText = coverPct + '%';
-      document.getElementById('roofCoverBar').style.width = coverPct + '%';
-
       const mapBtns = {
         close: 'btnRoofClose',
         ajar:  'btnRoofAjar',
@@ -735,77 +414,41 @@
       for (const [key, id] of Object.entries(mapBtns)) {
         const el = document.getElementById(id);
         if (key === activeKey) {
-          el.className = 'py-2.5 px-3 rounded-2xl text-xs sm:text-sm font-bold border border-indigo-600 bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-500/25 transition-all duration-200';
+          el.className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold border border-indigo-600 bg-indigo-600 text-white shadow-sm transition';
         } else {
-          el.className = 'py-2.5 px-3 rounded-2xl text-xs sm:text-sm font-semibold border border-slate-200 bg-white text-slate-600 hover:border-indigo-300 hover:text-indigo-700 hover:bg-indigo-50/40 transition-all duration-200';
+          el.className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 transition';
         }
       }
-    }
-
-    function clampPct(val, max = 100) {
-      return Math.max(0, Math.min(100, (Number(val) / max) * 100));
     }
 
     function renderState(s) {
       appState = s;
 
-      const temp = Number(s.sensors.temp);
-      const humi = Number(s.sensors.humi);
-      const soil = Number(s.sensors.soil);
-      const lux  = Number(s.sensors.lux);
-      const tank = Number(s.sensors.tank);
+      document.getElementById('vTemp').innerText = s.sensors.temp.toFixed(1);
+      document.getElementById('vHumi').innerText = s.sensors.humi.toFixed(1);
+      document.getElementById('vSoil').innerText = s.sensors.soil;
+      document.getElementById('vLux').innerText  = s.sensors.lux;
+      document.getElementById('vTank').innerText = s.sensors.tank;
 
-      document.getElementById('vTemp').innerText = temp.toFixed(1);
-      document.getElementById('vHumi').innerText = humi.toFixed(1);
-      document.getElementById('vSoil').innerText = soil;
-      document.getElementById('vLux').innerText  = lux;
-      document.getElementById('vTank').innerText = tank;
-
-      document.getElementById('barTemp').style.width = clampPct(temp, 50) + '%';
-      document.getElementById('barHumi').style.width = clampPct(humi, 100) + '%';
-      document.getElementById('barSoil').style.width = clampPct(soil, 100) + '%';
-      document.getElementById('barLux').style.width  = clampPct(lux, 2000) + '%';
-      document.getElementById('barTank').style.width = clampPct(tank, 100) + '%';
-
-      // Trạng thái mưa / nắng
-      const cardRain    = document.getElementById('cardRain');
-      const rainEl      = document.getElementById('vRain');
-      const rainSub     = document.getElementById('vRainSub');
-      const iconRainBox = document.getElementById('iconRainBox');
-      const svgRainIcon = document.getElementById('svgRainIcon');
-
-      if (s.sensors.rain) {
-        cardRain.className    = 'glass-card rounded-3xl p-4 sm:p-5 hover:-translate-y-0.5 transition-all duration-300 flex flex-col justify-between ring-2 ring-indigo-300/70 bg-gradient-to-br from-indigo-50/90 to-sky-50/90';
-        rainEl.innerText      = 'Đang mưa';
-        rainEl.className      = 'text-xl font-extrabold text-indigo-700';
-        rainSub.innerText     = 'Phát hiện nước mưa trên vườn';
-        iconRainBox.className = 'w-9 h-9 rounded-2xl bg-indigo-500 text-white flex items-center justify-center shadow-md shadow-indigo-500/25';
-        svgRainIcon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" d="M16 13a4 4 0 0 0 0-8h-.2A6 6 0 0 0 4.4 8.5 3.5 3.5 0 0 0 6 15h10zm-8 4v3m4-2v3m4-4v3"/>';
-      } else {
-        cardRain.className    = 'glass-card rounded-3xl p-4 sm:p-5 hover:-translate-y-0.5 transition-all duration-300 flex flex-col justify-between';
-        rainEl.innerText      = 'Tạnh ráo';
-        rainEl.className      = 'text-xl font-extrabold text-slate-800';
-        rainSub.innerText     = 'Cảm biến không phát hiện mưa';
-        iconRainBox.className = 'w-9 h-9 rounded-2xl bg-gradient-to-br from-amber-100 to-orange-100 text-amber-500 flex items-center justify-center shadow-xs';
-        svgRainIcon.innerHTML = '<circle cx="12" cy="12" r="4"/><path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/>';
-      }
+      const rainEl = document.getElementById('vRain');
+      rainEl.innerText = s.sensors.rain ? 'Đang mưa' : 'Tạnh ráo';
+      rainEl.className = s.sensors.rain
+        ? 'text-xl font-bold text-indigo-600 mt-2.5'
+        : 'text-xl font-bold text-slate-700 mt-2.5';
 
       document.getElementById('timeText').innerText = s.updatedAt || '--:--:--';
 
       // Trạng thái kết nối
       const badge = document.getElementById('espBadge');
       const dot   = document.getElementById('espDot');
-      const ping  = document.getElementById('espPing');
       const txt   = document.getElementById('espText');
       if (s.online) {
-        badge.className = 'inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80 shadow-xs';
-        dot.className   = 'relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500';
-        ping.classList.remove('hidden');
+        badge.className = 'inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
+        dot.className   = 'w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse';
         txt.innerText   = 'Vườn đang hoạt động';
       } else {
-        badge.className = 'inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-xs font-bold bg-rose-50 text-rose-600 border border-rose-200/80 shadow-xs';
-        dot.className   = 'relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500';
-        ping.classList.add('hidden');
+        badge.className = 'inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-600 border border-rose-200';
+        dot.className   = 'w-2.5 h-2.5 rounded-full bg-rose-500';
         txt.innerText   = 'Chưa kết nối vườn';
       }
 
@@ -821,73 +464,36 @@
       // Chế độ
       const isAuto = s.mode === 'auto';
       document.getElementById('btnModeAuto').className =
-        `flex items-center gap-1.5 px-4 py-2 rounded-xl transition-all duration-200 ${
-          isAuto ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md shadow-emerald-600/20' : 'text-slate-600 hover:text-slate-900'
-        }`;
+        `px-4 py-2 rounded-xl transition ${isAuto ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'}`;
       document.getElementById('btnModeManual').className =
-        `flex items-center gap-1.5 px-4 py-2 rounded-xl transition-all duration-200 ${
-          !isAuto ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-md shadow-amber-500/20' : 'text-slate-600 hover:text-slate-900'
-        }`;
+        `px-4 py-2 rounded-xl transition ${!isAuto ? 'bg-amber-500 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'}`;
 
       // 3 Thiết bị + công tắc trượt
-      styleDeviceSwitch({
-        cardId: 'cardPump', trackId: 'swTrackPump', knobId: 'swKnobPump',
-        lblId: 'lblPump', dotId: 'dotPump', iconBoxId: 'iconBoxPump', svgId: 'svgPump',
-        isOn: s.dev.pump,
-        activeCard: 'border-emerald-400 bg-gradient-to-br from-emerald-50/90 to-teal-50/60',
-        activeTrack: 'bg-emerald-500',
-        activeIconBox: 'bg-emerald-500 text-white shadow-lg shadow-emerald-500/30',
-        idleIconBox: 'bg-emerald-100/80 text-emerald-600',
-        activeDot: 'bg-emerald-500 animate-pulse',
-        activeText: 'text-emerald-700',
-        onLabel: 'Đang tưới nước',
-        svgActiveClass: 'animate-pulse'
-      });
+      styleDeviceSwitch('cardPump', 'swTrackPump', 'swKnobPump', 'lblPump', s.dev.pump,
+        'border-emerald-500 bg-emerald-50/70', 'bg-emerald-600', 'text-emerald-700', 'Đang tưới nước');
 
-      styleDeviceSwitch({
-        cardId: 'cardLight', trackId: 'swTrackLight', knobId: 'swKnobLight',
-        lblId: 'lblLight', dotId: 'dotLight', iconBoxId: 'iconBoxLight', svgId: 'svgLight',
-        isOn: s.dev.light,
-        activeCard: 'border-amber-400 bg-gradient-to-br from-amber-50/90 to-yellow-50/60',
-        activeTrack: 'bg-amber-500',
-        activeIconBox: 'bg-amber-500 text-white shadow-lg shadow-amber-500/30',
-        idleIconBox: 'bg-amber-100/80 text-amber-600',
-        activeDot: 'bg-amber-500 animate-pulse',
-        activeText: 'text-amber-700',
-        onLabel: 'Đang bật đèn',
-        svgActiveClass: 'animate-pulse'
-      });
+      styleDeviceSwitch('cardLight', 'swTrackLight', 'swKnobLight', 'lblLight', s.dev.light,
+        'border-amber-400 bg-amber-50/70', 'bg-amber-500', 'text-amber-700', 'Đang bật đèn');
 
-      styleDeviceSwitch({
-        cardId: 'cardFan', trackId: 'swTrackFan', knobId: 'swKnobFan',
-        lblId: 'lblFan', dotId: 'dotFan', iconBoxId: 'iconBoxFan', svgId: 'svgFan',
-        isOn: s.dev.fan,
-        activeCard: 'border-sky-400 bg-gradient-to-br from-sky-50/90 to-blue-50/60',
-        activeTrack: 'bg-sky-500',
-        activeIconBox: 'bg-sky-500 text-white shadow-lg shadow-sky-500/30',
-        idleIconBox: 'bg-sky-100/80 text-sky-600',
-        activeDot: 'bg-sky-500 animate-pulse',
-        activeText: 'text-sky-700',
-        onLabel: 'Đang chạy quạt',
-        svgActiveClass: 'animate-spin-slow'
-      });
+      styleDeviceSwitch('cardFan', 'swTrackFan', 'swKnobFan', 'lblFan', s.dev.fan,
+        'border-sky-400 bg-sky-50/70', 'bg-sky-500', 'text-sky-700', 'Đang chạy quạt');
 
       // 4 nút mái che
       updateRoofButtons(s.dev.roof);
     }
 
     function renderCfg(cfg) {
-      document.getElementById('inSoilMin').value      = cfg.soilMin;
+      document.getElementById('inSoilMin').value     = cfg.soilMin;
       document.getElementById('lblSoilMin').innerText = cfg.soilMin;
-      document.getElementById('inTempMax').value      = cfg.tempMax;
+      document.getElementById('inTempMax').value     = cfg.tempMax;
       document.getElementById('lblTempMax').innerText = cfg.tempMax;
-      document.getElementById('inLuxMin').value       = cfg.luxMin;
+      document.getElementById('inLuxMin').value      = cfg.luxMin;
       document.getElementById('lblLuxMin').innerText  = cfg.luxMin;
       if (cfg.luxMax !== undefined) {
         document.getElementById('inLuxMax').value      = cfg.luxMax;
-        document.getElementById('lblLuxMax').innerText = cfg.luxMax;
+        document.getElementById('lblLuxMax').innerText  = cfg.luxMax;
       }
-      document.getElementById('inTankMin').value      = cfg.tankMin;
+      document.getElementById('inTankMin').value     = cfg.tankMin;
       document.getElementById('lblTankMin').innerText = cfg.tankMin;
     }
 
@@ -910,7 +516,7 @@
       if (!appState) return;
       appState.mode = mode;
       renderState(appState);
-      sendCmd({ mode }, mode === 'auto' ? 'Đã bật chế độ Tự động chăm sóc' : 'Đã chuyển sang Điều khiển thủ công');
+      sendCmd({ mode }, mode === 'auto' ? 'Đã bật chế độ Tự động chăm sóc' : 'Đã chuyển sang Điều khiển tay');
     }
 
     function toggleDev(key) {
@@ -931,8 +537,7 @@
     }
 
     function saveThresholds() {
-      const btn     = document.getElementById('btnSaveCfg');
-      const btnText = document.getElementById('btnSaveText');
+      const btn = document.getElementById('btnSaveCfg');
       const payload = {
         soilMin: Number(document.getElementById('inSoilMin').value),
         tempMax: Number(document.getElementById('inTempMax').value),
@@ -941,11 +546,11 @@
         tankMin: Number(document.getElementById('inTankMin').value)
       };
 
-      btnText.innerText = 'Đang lưu cài đặt...';
+      btn.innerText = 'Đang lưu cài đặt...';
       btn.disabled = true;
 
       if (!socket.connected) {
-        btnText.innerText = 'Lưu cài đặt tự động';
+        btn.innerText = 'Lưu cài đặt tự động';
         btn.disabled = false;
         showToast('Chưa kết nối tới máy chủ!', true);
         return;
@@ -954,11 +559,11 @@
       socket.emit('cmd', payload, (res) => {
         btn.disabled = false;
         if (res && res.ok) {
-          btnText.innerText = 'Đã lưu thành công!';
+          btn.innerText = '✓ Đã lưu thành công';
           showToast('Đã cập nhật mức chăm sóc tự động cho vườn!');
-          setTimeout(() => { btnText.innerText = 'Lưu cài đặt tự động'; }, 1800);
+          setTimeout(() => { btn.innerText = 'Lưu cài đặt tự động'; }, 1800);
         } else {
-          btnText.innerText = 'Lưu cài đặt tự động';
+          btn.innerText = 'Lưu cài đặt tự động';
           showToast((res && res.error) || 'Không gửi được cài đặt!', true);
         }
       });

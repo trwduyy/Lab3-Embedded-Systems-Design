@@ -5,13 +5,12 @@ const os = require('os');
 const crypto = require('crypto');
 const cors = require('cors');
 const compression = require('compression');
-const mqtt = require('mqtt');
 const { Server } = require('socket.io');
 const { VALID_EFFECTS, getDB, saveDB, hashPassword, verifyPassword, addLog } = require('./database');
 
+// ====== CẤU HÌNH SERVER ======
 const PORT       = process.env.PORT || 3000;
-const MQTT_URL   = process.env.MQTT_URL || 'mqtt://broker.hivemq.com:1883';
-const NAMESPACE  = process.env.NAMESPACE || 'hvktmm/ledads';
+const DEVICE_KEY = process.env.DEVICE_KEY || 'ledads-duy-2026';
 const JWT_SECRET = process.env.JWT_SECRET || 'kma-ledads-secret-key-2026';
 
 const app = express();
@@ -26,6 +25,22 @@ app.use(compression());
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
+// ====== HÀNG ĐỢI LỆNH RIÊNG CHO TỪNG BIỂN LED (HTTP POLLING) ======
+const pendingCmds   = {}; // { LED01: { text: "...", speed: 45 }, LED02: {...} }
+const cmdSeqMap     = {}; // { LED01: 3, LED02: 1 }
+const waitingAckMap = {}; // { LED01: { seq: 3, until: 173... } }
+
+function enqueueCommand(devId, cmd) {
+  pendingCmds[devId] = { ...(pendingCmds[devId] || {}), ...cmd };
+  cmdSeqMap[devId] = (cmdSeqMap[devId] || 0) + 1;
+  waitingAckMap[devId] = {
+    seq: cmdSeqMap[devId],
+    until: Date.now() + 6000
+  };
+  console.log(`[QUEUE ${devId} #${cmdSeqMap[devId]}]`, JSON.stringify(pendingCmds[devId]));
+}
+
+// ====== TIỆN ÍCH XÁC THỰC & CHUẨN HÓA ======
 function signToken(payload) {
   const data = Buffer.from(JSON.stringify({
     ...payload,
@@ -73,16 +88,26 @@ function sanitizeUser(u) {
   };
 }
 
+function enrichDevice(d) {
+  const db = getDB();
+  const owner = db.users.find(u => u.id === d.ownerId);
+  return { ...d, ownerName: owner ? owner.fullName : 'Chưa gán người quản lý' };
+}
+
 function getDevicesForUser(user) {
   const db = getDB();
   const list = user.role === 'admin'
     ? db.devices
     : db.devices.filter(d => d.ownerId === user.id);
+  return list.map(enrichDevice);
+}
 
-  return list.map(d => {
-    const owner = db.users.find(u => u.id === d.ownerId);
-    return { ...d, ownerName: owner ? owner.fullName : 'Chưa gán người quản lý' };
-  });
+function broadcastDeviceUpdate(device) {
+  const enriched = enrichDevice(device);
+  io.to('role:admin').emit('device_update', enriched);
+  if (device.ownerId) {
+    io.to(`user:${device.ownerId}`).emit('device_update', enriched);
+  }
 }
 
 function requireAuth(req, res, next) {
@@ -106,52 +131,34 @@ function requireAdmin(req, res, next) {
   next();
 }
 
-// ====== MQTT BRIDGE ======
-let mqttConnected = false;
-const mqttClient = mqtt.connect(MQTT_URL, {
-  clientId: `be-ledads-${Math.random().toString(16).slice(2, 8)}`,
-  keepalive: 30,
-  reconnectPeriod: 2000,
-  clean: true
-});
+function emitLog(entry) {
+  io.emit('new_log', entry);
+}
 
-mqttClient.on('connect', () => {
-  mqttConnected = true;
-  if (mqttClient.stream && typeof mqttClient.stream.setNoDelay === 'function') {
-    mqttClient.stream.setNoDelay(true);
-  }
-  console.log(`[MQTT] Đã kết nối tới ${MQTT_URL}`);
-  mqttClient.subscribe(`${NAMESPACE}/+/state`, { qos: 1 });
-  io.emit('broker_status', { mqttConnected: true });
-});
-
-mqttClient.on('close', () => {
-  mqttConnected = false;
-  io.emit('broker_status', { mqttConnected: false });
-});
-
-mqttClient.on('message', (topic, buf) => {
-  const match = topic.match(new RegExp(`^${NAMESPACE}/([^/]+)/state$`));
-  if (!match) return;
-
-  let data;
-  try {
-    data = JSON.parse(buf.toString());
-  } catch {
-    return;
+// ====== ENDPOINT HTTP POLLING CHÍNH CHO CÁC BIỂN LED ESP32 ======
+app.post('/api/esp/sync', (req, res) => {
+  if (req.headers['x-device-key'] !== DEVICE_KEY) {
+    return res.status(401).json({ ok: false, error: 'Sai khóa thiết bị (X-Device-Key)' });
   }
 
-  const devId = (data.id || match[1]).toUpperCase();
+  const d = req.body || {};
+  const devId = String(d.id || '').trim().toUpperCase();
+  if (!devId) {
+    return res.status(400).json({ ok: false, error: 'Thiếu mã thiết bị id' });
+  }
+
   const db = getDB();
-  let device = db.devices.find(d => d.id === devId);
+  let device = db.devices.find(item => item.id === devId);
+  let changed = false;
 
+  // Tự động nhận diện nếu có biển LED mới kết nối
   if (!device) {
     device = {
       id: devId,
-      name: data.name || `Biển LED ${devId}`,
+      name: d.name || `Biển LED ${devId}`,
       location: 'Tự động phát hiện từ Wokwi',
       ownerId: 'u-admin',
-      online: false,
+      online: true,
       power: true,
       text: '',
       brightness: 10,
@@ -160,57 +167,88 @@ mqttClient.on('message', (topic, buf) => {
       ip: '--',
       rssi: 0,
       uptime: 0,
-      lastSeen: null
+      lastSeen: Date.now()
     };
     db.devices.push(device);
+    changed = true;
   }
 
-  if (data.online === false) {
-    device.online = false;
-  } else {
-    device.online = true;
-    device.lastSeen = Date.now();
-    if (data.power !== undefined) device.power = Boolean(data.power);
-    if (data.text !== undefined) device.text = String(data.text);
-    if (data.brightness !== undefined) device.brightness = Number(data.brightness);
-    if (data.speed !== undefined) device.speed = Number(data.speed);
-    if (VALID_EFFECTS.includes(data.effect)) device.effect = data.effect;
-    if (data.ip !== undefined) device.ip = String(data.ip);
-    if (data.rssi !== undefined) device.rssi = Number(data.rssi);
-    if (data.uptime !== undefined) device.uptime = Number(data.uptime);
+  if (!device.online) changed = true;
+  device.online = true;
+  device.lastSeen = Date.now();
+  if (d.ip !== undefined) device.ip = String(d.ip);
+  if (d.rssi !== undefined) device.rssi = Number(d.rssi);
+  if (d.uptime !== undefined) device.uptime = Number(d.uptime);
+
+  // Kiểm tra xác nhận lệnh chống giật công tắc trên Web
+  const ackSeq = Number(d.ackSeq || 0);
+  const waiting = waitingAckMap[devId];
+  if (waiting && ackSeq >= waiting.seq) {
+    waiting.seq = 0;
   }
 
-  saveDB();
+  const isWaitingForAck = Boolean(pendingCmds[devId]) || (waiting && waiting.seq > 0 && Date.now() < waiting.until);
 
-  const owner = db.users.find(u => u.id === device.ownerId);
-  const enriched = { ...device, ownerName: owner ? owner.fullName : 'Chưa gán' };
-
-  io.to('role:admin').emit('device_update', enriched);
-  if (device.ownerId) {
-    io.to(`user:${device.ownerId}`).emit('device_update', enriched);
-  }
-});
-
-// Quá 25 giây không nhận heartbeat -> đánh dấu Offline và dừng bảng LED trên Web
-setInterval(() => {
-  const db = getDB();
-  let changed = false;
-  for (const d of db.devices) {
-    if (d.online && d.lastSeen && Date.now() - d.lastSeen > 25000) {
-      d.online = false;
+  if (!isWaitingForAck) {
+    if (d.power !== undefined && Boolean(d.power) !== device.power) {
+      device.power = Boolean(d.power);
       changed = true;
-      const owner = db.users.find(u => u.id === d.ownerId);
-      const enriched = { ...d, ownerName: owner ? owner.fullName : 'Chưa gán' };
-      io.to('role:admin').emit('device_update', enriched);
-      if (d.ownerId) io.to(`user:${d.ownerId}`).emit('device_update', enriched);
+    }
+    if (d.text !== undefined && String(d.text) !== device.text) {
+      device.text = String(d.text);
+      changed = true;
+    }
+    if (d.brightness !== undefined && Number(d.brightness) !== device.brightness) {
+      device.brightness = Number(d.brightness);
+      changed = true;
+    }
+    if (d.speed !== undefined && Number(d.speed) !== device.speed) {
+      device.speed = Number(d.speed);
+      changed = true;
+    }
+    if (VALID_EFFECTS.includes(d.effect) && d.effect !== device.effect) {
+      device.effect = d.effect;
+      changed = true;
     }
   }
-  if (changed) saveDB();
-}, 4000);
 
-function emitLog(entry) {
-  io.emit('new_log', entry);
-}
+  // Chỉ ghi đĩa và đẩy WebSocket khi có thay đổi thực sự để Web chạy mượt 60fps
+  if (changed) {
+    saveDB();
+    broadcastDeviceUpdate(device);
+  }
+
+  // Trả lệnh chờ (nếu có) về cho đúng biển LED đang gọi lên
+  let cmdToSend = null;
+  let seqToSend = 0;
+  if (pendingCmds[devId]) {
+    cmdToSend = pendingCmds[devId];
+    seqToSend = cmdSeqMap[devId] || 0;
+    delete pendingCmds[devId];
+    console.log(`[HTTP -> ${devId}] Đã giao lệnh #${seqToSend}:`, JSON.stringify(cmdToSend));
+  }
+
+  return res.json({
+    ok: true,
+    cmdSeq: seqToSend,
+    cmd: cmdToSend
+  });
+});
+
+// Kiểm tra heartbeat mỗi 2 giây: quá 7.5 giây không nhận HTTP -> đánh dấu Ngoại tuyến & dừng bảng trên Web
+setInterval(() => {
+  const db = getDB();
+  let anyOffline = false;
+  for (const d of db.devices) {
+    if (d.online && d.lastSeen && Date.now() - d.lastSeen > 7500) {
+      d.online = false;
+      anyOffline = true;
+      broadcastDeviceUpdate(d);
+      console.log(`[STATUS] ${d.id} đã ngoại tuyến`);
+    }
+  }
+  if (anyOffline) saveDB();
+}, 2000);
 
 // ====== AUTH & BOOTSTRAP ======
 app.post('/api/auth/login', (req, res) => {
@@ -238,7 +276,7 @@ app.get('/api/bootstrap', requireAuth, (req, res) => {
     templates: db.templates,
     users: req.user.role === 'admin' ? db.users.map(sanitizeUser) : [],
     logs: db.logs.slice(0, 60),
-    mqttConnected
+    mqttConnected: true // Giữ trạng thái xanh "Máy chủ & LED sẵn sàng" cho giao diện Web
   });
 });
 
@@ -251,9 +289,6 @@ app.post('/api/devices/:id/cmd', requireAuth, (req, res) => {
   if (!device) return res.status(404).json({ error: 'Không tìm thấy biển LED này.' });
   if (req.user.role !== 'admin' && device.ownerId !== req.user.id) {
     return res.status(403).json({ error: 'Bạn không có quyền điều khiển biển LED của người khác.' });
-  }
-  if (!mqttConnected) {
-    return res.status(503).json({ error: 'Máy chủ đang kết nối lại MQTT Broker, thử lại sau vài giây.' });
   }
 
   const body = req.body || {};
@@ -283,22 +318,19 @@ app.post('/api/devices/:id/cmd', requireAuth, (req, res) => {
   }
   if (body.reboot) cmd.reboot = true;
 
+  if (Object.keys(cmd).length === 0) {
+    return res.status(400).json({ error: 'Không có lệnh hợp lệ để gửi.' });
+  }
+
   saveDB();
-
-  mqttClient.publish(`${NAMESPACE}/${devId}/cmd`, JSON.stringify(cmd), { qos: 1 });
-
-  const owner = db.users.find(u => u.id === device.ownerId);
-  const enriched = { ...device, ownerName: owner ? owner.fullName : 'Chưa gán' };
-  io.to('role:admin').emit('device_update', enriched);
-  if (device.ownerId) io.to(`user:${device.ownerId}`).emit('device_update', enriched);
+  enqueueCommand(devId, cmd);
+  broadcastDeviceUpdate(device);
 
   emitLog(addLog(req.user.username, `Điều khiển ${devId}`, JSON.stringify(cmd), 'info'));
-  res.json({ ok: true, device: enriched });
+  res.json({ ok: true, device: enrichDevice(device) });
 });
 
 app.post('/api/devices/broadcast/cmd', requireAuth, requireAdmin, (req, res) => {
-  if (!mqttConnected) return res.status(503).json({ error: 'Chưa kết nối MQTT Broker.' });
-
   const body = req.body || {};
   const cmd = {};
   if (body.power !== undefined) cmd.power = Boolean(body.power);
@@ -310,12 +342,11 @@ app.post('/api/devices/broadcast/cmd', requireAuth, requireAdmin, (req, res) => 
   const db = getDB();
   for (const d of db.devices) {
     Object.assign(d, cmd);
-    const owner = db.users.find(u => u.id === d.ownerId);
-    io.emit('device_update', { ...d, ownerName: owner ? owner.fullName : 'Chưa gán' });
+    enqueueCommand(d.id, cmd);
+    io.emit('device_update', enrichDevice(d));
   }
   saveDB();
 
-  mqttClient.publish(`${NAMESPACE}/all/cmd`, JSON.stringify(cmd), { qos: 1 });
   emitLog(addLog(req.user.username, 'Phát toàn hệ thống', JSON.stringify(cmd), 'warn'));
   res.json({ ok: true });
 });
@@ -376,6 +407,7 @@ app.delete('/api/devices/:id', requireAuth, requireAdmin, (req, res) => {
   const idx = db.devices.findIndex(d => d.id === devId);
   if (idx === -1) return res.status(404).json({ error: 'Không tìm thấy biển LED.' });
   db.devices.splice(idx, 1);
+  delete pendingCmds[devId];
   saveDB();
 
   emitLog(addLog(req.user.username, 'Xóa biển LED', `Đã xóa thiết bị ${devId}`, 'warn'));
@@ -528,7 +560,9 @@ function getLanIP() {
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log('==========================================================');
-  console.log(`LED Ads MAX7219 Server : http://localhost:${PORT}`);
-  console.log(`Mở trên điện thoại     : http://${getLanIP()}:${PORT}`);
+  console.log('LED Ads Server (Chế độ HTTP Polling - Không MQTT)');
+  console.log(`PC Web     : http://localhost:${PORT}`);
+  console.log(`Mobile LAN : http://${getLanIP()}:${PORT}`);
+  console.log(`ESP32 API  : POST /api/esp/sync`);
   console.log('==========================================================');
 });

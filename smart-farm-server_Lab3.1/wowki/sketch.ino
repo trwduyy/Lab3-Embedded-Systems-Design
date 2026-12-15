@@ -1,10 +1,12 @@
 /* ============================================================================
--  LAB 3.1 - HE THONG QUAN LY NONG TRAI THONG MINH (SMART FARM)
+-  LAB 3.1 - HE THONG QUAN LY NONG TRAI THONG MINH (HTTP POLLING)
 -  Board : ESP32 DevKit-C V4        Platform: Wokwi + Arduino framework
+-  Giao tiep: ESP32 <--(HTTPS POST /api/esp/sync)--> Node.js Server (Khong MQTT)
 - ==========================================================================*/
 
 #include <WiFi.h>
-#include <PubSubClient.h>
+#include <WiFiClientSecure.h>
+#include <HTTPClient.h>
 #include <ArduinoJson.h>
 #include <DHT.h>
 #include <Wire.h>
@@ -12,22 +14,20 @@
 #include <ESP32Servo.h>
 
 /* ----------------------------- CAU HINH ---------------------------------- */
-#define WIFI_SSID     "Wokwi-GUEST"
-#define WIFI_PASS     ""
+#define WIFI_SSID       "Wokwi-GUEST"
+#define WIFI_PASS       ""
 
-#define MQTT_HOST     "broker.hivemq.com"
-#define MQTT_PORT     1883
-
-#define FARM_ID       "duy"
-#define BASE_TOPIC    "tkhtnhung/" FARM_ID "/lab3.1_smartfarm"
+// DAN LINK CLOUDFLARE TUNNEL HOAC RENDER CUA BAN VAO DAY (GIU DUOI /api/esp/sync)
+const char* SERVER_SYNC_URL = "https://ktihk-27-67-149-157.run.pinggy-free.link/api/esp/sync";
+const char* DEVICE_KEY      = "smartfarm-duy-2026";
 
 /* ------------------------------- CHAN GPIO -------------------------------- */
 #define PIN_DHT        15   // DHT22 data
-#define PIN_SOIL       34   // ADC - cam bien do am dat
-#define PIN_LDR        35   // ADC - cam bien anh sang
-#define PIN_TANK       32   // ADC - cam bien muc nuoc be
-#define PIN_RAIN        4   // DI  - cong tac gat mua (Trai/LOW = mua, Phai/HIGH = tanh)
-#define PIN_BTN_MODE    5   // DI  - nut doi che do AUTO/MANUAL
+#define PIN_SOIL       34   // ADC1 - cam bien do am dat
+#define PIN_LDR        35   // ADC1 - cam bien anh sang
+#define PIN_TANK       32   // ADC1 - cam bien muc nuoc be
+#define PIN_RAIN        4   // DI   - cong tac gat mua (Trai/LOW = mua)
+#define PIN_BTN_MODE    5   // DI   - nut doi che do AUTO/MANUAL
 
 #define PIN_PUMP       25   // Relay 1 - bom tuoi
 #define PIN_LIGHT      26   // Relay 2 - den chieu sang
@@ -39,15 +39,15 @@
 DHT dht(PIN_DHT, DHT22);
 LiquidCrystal_I2C lcd(0x27, 20, 4);
 Servo roofServo;
-WiFiClient net;
-PubSubClient mqtt(net);
+WiFiClientSecure secureClient;
+HTTPClient http;
 
 /* ------------------------- BIEN TRANG THAI ------------------------------- */
 struct Sensors {
   float  temp = 0, humi = 0;
-  int    soil = 0;      // %
-  int    lux  = 0;      // lux
-  int    tank = 0;      // %
+  int    soil = 0;
+  int    lux  = 0;
+  int    tank = 0;
   bool   rain = false;
 } sv;
 
@@ -59,62 +59,35 @@ struct Devices {
 } dev;
 
 struct Config {
-  int soilMin = 40;     // < nguong -> bat bom
-  int tempMax = 33;     // > nguong -> bat quat
-  int luxMin  = 300;    // < nguong -> bat den
-  int luxMax  = 1500;   // >= nguong -> nang to, dong mai che
-  int tankMin = 20;     // < nguong -> canh bao, chan bom
+  int soilMin = 40;
+  int tempMax = 33;
+  int luxMin  = 300;
+  int luxMax  = 1500;
+  int tankMin = 20;
 } cfg;
 
-bool autoMode = true;
-bool alarmOn  = false;
-String alarmMsg = "";
+bool autoMode      = true;
+bool alarmOn       = false;
+bool serverOnline  = false;
+String alarmMsg    = "";
 
-unsigned long tSensor = 0, tTele = 0, tLcd = 0, tBtn = 0, tMqtt = 0;
+int  lastAckSeq    = 0;
+bool needQuickSync = false;
+
+unsigned long tSensor = 0, tSync = 0, tLcd = 0, tBtn = 0;
+const unsigned long SYNC_INTERVAL_MS = 1500; // Chu ky polling 1.5 giay
 uint8_t lcdPage = 0;
 
 /* ========================== TIEN ICH / HELPER ============================ */
-int adcToPercent(int raw) { return constrain(map(raw, 0, 4095, 0, 100), 0, 100); }
+int adcToPercent(int raw) {
+  return constrain(map(raw, 0, 4095, 0, 100), 0, 100);
+}
 
 void applyDevices() {
   digitalWrite(PIN_PUMP,  dev.pump  ? HIGH : LOW);
   digitalWrite(PIN_LIGHT, dev.light ? HIGH : LOW);
   digitalWrite(PIN_FAN,   dev.fan   ? HIGH : LOW);
   roofServo.write(dev.roof);
-}
-
-void publishState() {
-  if (!mqtt.connected()) return;
-  StaticJsonDocument<256> d;
-  d["mode"]  = autoMode ? "auto" : "manual";
-  d["pump"]  = dev.pump;
-  d["light"] = dev.light;
-  d["fan"]   = dev.fan;
-  d["roof"]  = dev.roof;
-  d["alarm"] = alarmMsg;
-  char buf[256];
-  size_t n = serializeJson(d, buf);
-  mqtt.publish(BASE_TOPIC "/state", (uint8_t*)buf, n, true);
-}
-
-void publishTelemetry() {
-  if (!mqtt.connected()) return;
-  StaticJsonDocument<320> d;
-  d["temp"] = round(sv.temp * 10) / 10.0;
-  d["humi"] = round(sv.humi * 10) / 10.0;
-  d["soil"] = sv.soil;
-  d["lux"]  = sv.lux;
-  d["tank"] = sv.tank;
-  d["rain"] = sv.rain;
-  d["mode"] = autoMode ? "auto" : "manual";
-  JsonObject o = d.createNestedObject("dev");
-  o["pump"] = dev.pump; o["light"] = dev.light; o["fan"] = dev.fan; o["roof"] = dev.roof;
-  d["alarm"] = alarmMsg;
-
-  char buf[320];
-  size_t n = serializeJson(d, buf);
-  mqtt.publish(BASE_TOPIC "/telemetry", (uint8_t*)buf, n, false);
-  Serial.printf("[TELE] %s\n", buf);
 }
 
 /* ============================ DOC CAM BIEN =============================== */
@@ -129,7 +102,6 @@ void readSensors() {
 
   int rawL = analogRead(PIN_LDR);
   sv.lux   = map(rawL, 4095, 0, 0, 2000);
-  // Cong tac gat sang trai (noi GND -> LOW) = troi mua
   sv.rain  = (digitalRead(PIN_RAIN) == LOW);
 }
 
@@ -146,7 +118,7 @@ void autoControl() {
     dev.pump = false;
   }
 
-  // 2. Thong gio theo nhiet do (tre 2 do chong dao dong)
+  // 2. Thong gio theo nhiet do (tre 2 do)
   if (sv.temp > cfg.tempMax) {
     dev.fan = true;
   } else if (sv.temp < cfg.tempMax - 2) {
@@ -160,8 +132,7 @@ void autoControl() {
     dev.light = false;
   }
 
-  // 4. Mai che: tu dong dong (90) khi mua hoac nang to (>= luxMax),
-  //    tu dong mo (0) khi tanh mua va nang diu xuong (<= luxMax - 150)
+  // 4. Mai che: dong (90) khi mua hoac nang to, mo (0) khi tanh mua va nang diu
   if (sv.rain || sv.lux >= cfg.luxMax) {
     dev.roof = 90;
   } else if (!sv.rain && sv.lux <= cfg.luxMax - 150) {
@@ -171,7 +142,7 @@ void autoControl() {
   if (prev.pump != dev.pump || prev.light != dev.light ||
       prev.fan != dev.fan || prev.roof != dev.roof) {
     applyDevices();
-    publishState();
+    needQuickSync = true;
   }
 }
 
@@ -218,16 +189,13 @@ void updateLcd() {
     snprintf(l, 21, "Quat:%s Mai:%s", dev.fan ? "ON " : "OFF", roofLabel());
     lcd.setCursor(0, 2); lcd.print(l);
     lcd.setCursor(0, 3);
-    lcd.print(alarmMsg.length() ? alarmMsg : (mqtt.connected() ? "MQTT: Online" : "MQTT: Offline"));
+    lcd.print(alarmMsg.length() ? alarmMsg : (serverOnline ? "HTTP: Online" : "HTTP: Offline"));
   }
   lcdPage = (lcdPage + 1) % 3;
 }
 
-/* ================================ MQTT =================================== */
-void onMqttMessage(char* topic, byte* payload, unsigned int len) {
-  StaticJsonDocument<256> d;
-  if (deserializeJson(d, payload, len)) { Serial.println("[MQTT] JSON loi"); return; }
-
+/* ========================== XU LY LENH TU SERVER ========================= */
+void applyCommandFromServer(JsonObject d) {
   if (d.containsKey("mode")) {
     autoMode = (String((const char*)d["mode"]) == "auto");
     Serial.printf("[CMD] Che do -> %s\n", autoMode ? "AUTO" : "MANUAL");
@@ -246,24 +214,75 @@ void onMqttMessage(char* topic, byte* payload, unsigned int len) {
 
   if (autoMode) autoControl();
   applyDevices();
-  publishState();
 }
 
-void mqttConnect() {
-  if (millis() - tMqtt < 3000) return;
-  tMqtt = millis();
-  String cid = String("esp32-") + FARM_ID + "-" + String((uint32_t)ESP.getEfuseMac(), HEX);
-  Serial.print("[MQTT] Dang ket noi... ");
-  if (mqtt.connect(cid.c_str(), nullptr, nullptr, BASE_TOPIC "/status", 0, true, "offline")) {
-    Serial.println("OK");
-    mqtt.subscribe(BASE_TOPIC "/cmd");
-    mqtt.publish(BASE_TOPIC "/status", "online", true);
-    publishState();
+/* =========================== HTTP POLLING SYNC =========================== */
+void syncWithServer(bool isAckPacket) {
+  if (WiFi.status() != WL_CONNECTED) {
+    serverOnline = false;
+    return;
+  }
+
+  // 1. Dong goi JSON trang thai & cam bien
+  StaticJsonDocument<384> reqDoc;
+  reqDoc["temp"]   = round(sv.temp * 10) / 10.0;
+  reqDoc["humi"]   = round(sv.humi * 10) / 10.0;
+  reqDoc["soil"]   = sv.soil;
+  reqDoc["lux"]    = sv.lux;
+  reqDoc["tank"]   = sv.tank;
+  reqDoc["rain"]   = sv.rain;
+  reqDoc["mode"]   = autoMode ? "auto" : "manual";
+  reqDoc["alarm"]  = alarmMsg;
+  reqDoc["ackSeq"] = lastAckSeq;
+  reqDoc["isAck"]  = isAckPacket;
+
+  JsonObject o = reqDoc.createNestedObject("dev");
+  o["pump"]  = dev.pump;
+  o["light"] = dev.light;
+  o["fan"]   = dev.fan;
+  o["roof"]  = dev.roof;
+
+  String reqBody;
+  serializeJson(reqDoc, reqBody);
+
+  // 2. Gui HTTPS POST (bat setReuse de tai su dung ket noi TLS, giam do tre)
+  http.setReuse(true);
+  http.setTimeout(4000);
+  if (!http.begin(secureClient, SERVER_SYNC_URL)) {
+    Serial.println("[HTTP] Khong khoi tao duoc URL!");
+    serverOnline = false;
+    return;
+  }
+  http.addHeader("Content-Type", "application/json");
+  http.addHeader("X-Device-Key", DEVICE_KEY);
+
+  int httpCode = http.POST(reqBody);
+
+  if (httpCode == 200) {
+    serverOnline = true;
+    String resBody = http.getString();
+    StaticJsonDocument<512> resDoc;
+    DeserializationError err = deserializeJson(resDoc, resBody);
+
+    if (!err && !resDoc["cmd"].isNull()) {
+      int cmdSeq = resDoc["cmdSeq"] | 0;
+      Serial.printf("[HTTP <- CMD #%d] %s\n", cmdSeq, resBody.c_str());
+
+      applyCommandFromServer(resDoc["cmd"].as<JsonObject>());
+      lastAckSeq = cmdSeq;
+      // Danh dau gui xac nhan nguoc len Server ngay lap tuc
+      needQuickSync = true;
+    } else if (!isAckPacket) {
+      Serial.printf("[HTTP OK] %s\n", reqBody.c_str());
+    }
   } else {
-    Serial.printf("that bai, rc=%d\n", mqtt.state());
+    serverOnline = false;
+    Serial.printf("[HTTP LOI] Code = %d (%s)\n", httpCode, http.errorToString(httpCode).c_str());
+    http.end(); // Dong ket noi loi de tao lai phien moi o luot sau
   }
 }
 
+/* ================================ WIFI =================================== */
 void connectWiFi() {
   WiFi.disconnect(true);
   WiFi.mode(WIFI_STA);
@@ -289,7 +308,7 @@ void connectWiFi() {
 void setup() {
   Serial.begin(115200);
   delay(200);
-  Serial.println("\n=== SMART FARM - LAB 3.1 - HVKTMM ===");
+  Serial.println("\n=== SMART FARM HTTP POLLING - LAB 3.1 ===");
 
   pinMode(PIN_RAIN,     INPUT_PULLUP);
   pinMode(PIN_BTN_MODE, INPUT_PULLUP);
@@ -304,9 +323,12 @@ void setup() {
   Wire.setClock(400000);
   lcd.backlight();
   lcd.setCursor(0, 0); lcd.print("  SMART FARM HVKTMM ");
-  lcd.setCursor(0, 1); lcd.print("Khoi dong he thong..");
+  lcd.setCursor(0, 1); lcd.print("Khoi dong HTTP...   ");
 
   connectWiFi();
+
+  // Bo qua kiem tra chung chi SSL cho Cloudflare Tunnel / Render tren Wokwi
+  secureClient.setInsecure();
 
   analogReadResolution(12);
   dht.begin();
@@ -316,25 +338,24 @@ void setup() {
   roofServo.write(0);
   applyDevices();
 
-  mqtt.setServer(MQTT_HOST, MQTT_PORT);
-  mqtt.setCallback(onMqttMessage);
-  mqtt.setBufferSize(512);
-  mqttConnect();
-
-  delay(500);
+  readSensors();
+  syncWithServer(false);
 }
 
 /* ================================= LOOP ================================== */
 void loop() {
-  if (!mqtt.connected()) mqttConnect();
-  mqtt.loop();
+  if (WiFi.status() != WL_CONNECTED) {
+    serverOnline = false;
+    connectWiFi();
+  }
 
+  // Nut cung doi che do AUTO/MANUAL
   if (digitalRead(PIN_BTN_MODE) == LOW && millis() - tBtn > 400) {
     tBtn = millis();
     autoMode = !autoMode;
     Serial.printf("[BTN] Che do -> %s\n", autoMode ? "AUTO" : "MANUAL");
     if (autoMode) autoControl();
-    publishState();
+    needQuickSync = true;
   }
 
   // Doc cam bien moi 300ms
@@ -346,17 +367,24 @@ void loop() {
     checkAlarm();
     applyDevices();
 
-    // Gui du lieu len Web va cap nhat LCD ngay khi gat cong tac mua
     if (prevRain != sv.rain) {
       Serial.printf("[RAIN] Thoi tiet -> %s\n", sv.rain ? "DANG MUA" : "TANH RAO");
-      publishTelemetry();
+      needQuickSync = true;
       updateLcd();
     }
   }
 
-  if (millis() - tTele >= 2000) {
-    tTele = millis();
-    publishTelemetry();
+  // Dong bo nhanh ngay khi vua thuc thi lenh hoac gat cong tac mua
+  if (needQuickSync) {
+    needQuickSync = false;
+    syncWithServer(true);
+    tSync = millis();
+  }
+
+  // Dong bo HTTP Polling dinh ky moi 1.5 giay
+  if (millis() - tSync >= SYNC_INTERVAL_MS) {
+    tSync = millis();
+    syncWithServer(false);
   }
 
   if (millis() - tLcd >= 2500) {

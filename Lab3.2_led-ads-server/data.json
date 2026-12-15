@@ -36,14 +36,14 @@
       "ownerId": "u-user1",
       "online": false,
       "power": true,
-      "text": "CHAO MUNG DEN HVKTMM",
-      "brightness": 15,
-      "speed": 65,
-      "effect": "scroll_right",
+      "text": "CHAO MUNG DEN HVKTMM * LIEN HE 0900 000 000 *",
+      "brightness": 10,
+      "speed": 45,
+      "effect": "scroll_left",
       "ip": "10.10.0.2",
-      "rssi": -84,
-      "uptime": 60,
-      "lastSeen": 1797182766119
+      "rssi": -74,
+      "uptime": 40,
+      "lastSeen": 1797299788606
     },
     {
       "id": "LED02",
@@ -97,6 +97,14 @@
     }
   ],
   "logs": [
+    {
+      "id": "log-1797299716592-f841",
+      "time": "08:55:16 15/12/2026",
+      "actor": "admin",
+      "action": "Đăng nhập",
+      "detail": "Quản trị viên Hệ thống đã truy cập hệ thống",
+      "level": "success"
+    },
     {
       "id": "log-1797182738923-0a6c",
       "time": "00:25:38 14/12/2026",
