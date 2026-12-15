@@ -6,163 +6,163 @@
     {
       "type": "board-esp32-devkit-c-v4",
       "id": "esp",
-      "top": 0,
+      "top": 40,
       "left": 0,
       "attrs": {}
     },
     {
+      "type": "wokwi-lcd2004",
+      "id": "lcd",
+      "top": -240,
+      "left": -110,
+      "attrs": { "pins": "i2c" }
+    },
+    {
       "type": "wokwi-dht22",
       "id": "dht",
-      "top": -153.3,
-      "left": 426.6,
+      "top": -40,
+      "left": 240,
       "attrs": { "humidity": "68", "temperature": "33.3" }
     },
     {
       "type": "wokwi-potentiometer",
       "id": "soil",
-      "top": -97.3,
-      "left": 230.2,
+      "top": -20,
+      "left": 390,
       "attrs": { "label": "Soil Moisture" }
     },
     {
       "type": "wokwi-photoresistor-sensor",
       "id": "ldr",
-      "top": 160,
-      "left": 270,
+      "top": 120,
+      "left": 240,
       "attrs": {}
     },
     {
       "type": "wokwi-slide-potentiometer",
       "id": "tank",
-      "top": 273.8,
-      "left": 210.2,
+      "top": 240,
+      "left": 240,
       "attrs": { "label": "Water Tank Level" }
     },
     {
       "type": "wokwi-slide-switch",
       "id": "rain",
-      "top": 467,
-      "left": 175,
+      "top": 380,
+      "left": 240,
       "attrs": {}
     },
     {
       "type": "wokwi-text",
       "id": "textRain",
-      "top": 438,
-      "left": 140,
+      "top": 350,
+      "left": 205,
       "attrs": { "text": "Rain (Trai: Mua)" }
     },
     {
       "type": "wokwi-pushbutton",
       "id": "btnMode",
-      "top": 400,
-      "left": 400,
+      "top": 370,
+      "left": 410,
       "attrs": { "color": "green", "label": "AUTO/MANUAL" }
     },
     {
       "type": "wokwi-relay-module",
       "id": "relayPump",
-      "top": -210,
-      "left": -340,
+      "top": -40,
+      "left": -460,
       "attrs": {}
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "rPump",
+      "top": -15,
+      "left": -280,
+      "attrs": { "resistance": "220" }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "ledPump",
+      "top": -40,
+      "left": -190,
+      "attrs": { "color": "green" }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "text1",
+      "top": -70,
+      "left": -195,
+      "attrs": { "text": "Pump" }
     },
     {
       "type": "wokwi-relay-module",
       "id": "relayLight",
-      "top": -60,
-      "left": -340,
+      "top": 100,
+      "left": -460,
       "attrs": {}
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "rLight",
+      "top": 125,
+      "left": -280,
+      "attrs": { "resistance": "220" }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "ledLight",
+      "top": 100,
+      "left": -190,
+      "attrs": { "color": "yellow" }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "text2",
+      "top": 70,
+      "left": -195,
+      "attrs": { "text": "Light" }
     },
     {
       "type": "wokwi-relay-module",
       "id": "relayFan",
-      "top": 90,
-      "left": -340,
+      "top": 240,
+      "left": -460,
       "attrs": {}
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "rFan",
+      "top": 265,
+      "left": -280,
+      "attrs": { "resistance": "220" }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "ledFan",
+      "top": 240,
+      "left": -190,
+      "attrs": { "color": "blue" }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "text3",
+      "top": 210,
+      "left": -195,
+      "attrs": { "text": "Fan" }
     },
     {
       "type": "wokwi-servo",
       "id": "roof",
-      "top": 250,
-      "left": -330,
+      "top": 380,
+      "left": -440,
       "attrs": { "label": "Roof / Mai che" }
     },
     {
       "type": "wokwi-buzzer",
       "id": "bz",
       "top": 380,
-      "left": -150,
+      "left": -200,
       "attrs": { "volume": "0.1" }
-    },
-    {
-      "type": "wokwi-lcd2004",
-      "id": "lcd",
-      "top": -330,
-      "left": -60,
-      "attrs": { "pins": "i2c" }
-    },
-    {
-      "type": "wokwi-resistor",
-      "id": "rPump",
-      "top": -195,
-      "left": -160,
-      "attrs": { "resistance": "220" }
-    },
-    {
-      "type": "wokwi-led",
-      "id": "ledPump",
-      "top": -282,
-      "left": -140.2,
-      "attrs": { "color": "green" }
-    },
-    {
-      "type": "wokwi-resistor",
-      "id": "rLight",
-      "top": -45,
-      "left": -160,
-      "attrs": { "resistance": "220" }
-    },
-    {
-      "type": "wokwi-led",
-      "id": "ledLight",
-      "top": -118.8,
-      "left": -130.6,
-      "attrs": { "color": "yellow" }
-    },
-    {
-      "type": "wokwi-resistor",
-      "id": "rFan",
-      "top": 105,
-      "left": -160,
-      "attrs": { "resistance": "220" }
-    },
-    {
-      "type": "wokwi-led",
-      "id": "ledFan",
-      "top": 34.8,
-      "left": -130.6,
-      "attrs": { "color": "blue" }
-    },
-    {
-      "type": "wokwi-text",
-      "id": "text1",
-      "top": -230.4,
-      "left": -144,
-      "attrs": { "text": "Pump" }
-    },
-    {
-      "type": "wokwi-text",
-      "id": "text2",
-      "top": -67.2,
-      "left": -134.4,
-      "attrs": { "text": "Light" }
-    },
-    {
-      "type": "wokwi-text",
-      "id": "text3",
-      "top": 76.8,
-      "left": -124.8,
-      "attrs": { "text": "Fan" }
     }
   ],
   "connections": [
