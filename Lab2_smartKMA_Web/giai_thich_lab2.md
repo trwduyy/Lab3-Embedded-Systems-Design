@@ -22,12 +22,12 @@ Hệ thống **HVKTMM Smart University** được xây dựng theo mô hình IoT
                                                       └─────────────────────────────┘
 ```
 
-* **Tầng thiết bị biên ([sketch.ino](sketch.ino), [diagram.json](diagram.json)):** Thu thập dữ liệu cảm biến phòng họp và ký túc xá, xử lý tự động tại biên (chống quá tải, tắt thiết bị khi phòng trống, bật/tắt đèn, bơm nước chống tràn), điểm danh vân tay mô phỏng và hiển thị tại chỗ trên LCD 20x4.
+* **Tầng thiết bị biên ([wowki/sketch.ino](wowki/sketch.ino), [wowki/diagram.json](wowki/diagram.json)):** Thu thập dữ liệu cảm biến phòng họp và ký túc xá, xử lý tự động tại biên (chống quá tải, tắt thiết bị khi phòng trống, bật/tắt đèn, bơm nước chống tràn), điểm danh vân tay mô phỏng và hiển thị tại chỗ trên LCD 20x4.
 * **Tầng trung gian (MQTT Broker):** Sử dụng `broker.hivemq.com` với cổng `1883` (TCP cho ESP32) và cổng `8884` (`wss://broker.hivemq.com:8884/mqtt` cho trình duyệt).
 * **Tầng ứng dụng ([index.html](index.html)):** Trang web tĩnh chạy trực tiếp trên trình duyệt, nhận bản tin thời gian thực, hiển thị thông số điện năng – môi trường – mực nước bể, bảng điểm danh, danh sách cảnh báo và gửi lệnh điều khiển từ xa.
 
 > [!NOTE]
-> **Đồng bộ Topic MQTT:** Cả [sketch.ino](sketch.ino#L31) và [index.html](index.html#L1172) đều đang dùng chung `TOPIC_BASE` là `"tkhtnhung/duy/lab2_smartuni"`. Nếu cần đổi sang mã khác để tránh trùng trên broker công cộng, cần đổi đồng bộ ở cả 2 file này.
+> **Đồng bộ Topic MQTT:** Cả [wowki/sketch.ino](wowki/sketch.ino#L31) và [index.html](index.html#L1172) đều đang dùng chung `TOPIC_BASE` là `"tkhtnhung/duy/lab2_smartuni"`. Nếu cần đổi sang mã khác để tránh trùng trên broker công cộng, cần đổi đồng bộ ở cả 2 file này.
 
 ---
 
@@ -69,7 +69,7 @@ Hệ thống **HVKTMM Smart University** được xây dựng theo mô hình IoT
 
 ## 4. Giải thích chi tiết Firmware (`sketch.ino`)
 
-### 4.1. Thư viện sử dụng ([libraries.txt](libraries.txt))
+### 4.1. Thư viện sử dụng ([wowki/libraries.txt](wowki/libraries.txt))
 * `PubSubClient`: Giao tiếp MQTT.
 * `ArduinoJson`: Đóng gói và giải mã bản tin JSON (`JsonDocument`).
 * `DHT sensor library for ESPx` (`DHTesp`): Đọc cảm biến `DHT22` trên ESP32.
@@ -137,6 +137,6 @@ Hệ thống **HVKTMM Smart University** được xây dựng theo mô hình IoT
 
 ## 6. Hướng dẫn chạy nhanh
 
-1. **Đồng bộ Topic:** Đảm bảo `TOPIC_BASE` trong [sketch.ino](sketch.ino#L31) và [index.html](index.html#L1172) giống hệt nhau (ví dụ đều là `"tkhtnhung/duy/lab2_smartuni"`).
-2. **Chạy mô phỏng Wokwi:** Mở project trên Wokwi (hoặc dùng [wokwi-project.txt](wokwi-project.txt), [diagram.json](diagram.json), [sketch.ino](sketch.ino), [libraries.txt](libraries.txt)) rồi bấm **Start Simulation**, chờ LCD báo kết nối Wi-Fi (`W`) và MQTT (`M`).
+1. **Đồng bộ Topic:** Đảm bảo `TOPIC_BASE` trong [wowki/sketch.ino](wowki/sketch.ino#L31) và [index.html](index.html#L1172) giống hệt nhau (ví dụ đều là `"tkhtnhung/duy/lab2_smartuni"`).
+2. **Chạy mô phỏng Wokwi:** Mở project trên Wokwi (hoặc dùng [wowki/wokwi-project.txt](wowki/wokwi-project.txt), [wowki/diagram.json](wowki/diagram.json), [wowki/sketch.ino](wowki/sketch.ino), [wowki/libraries.txt](wowki/libraries.txt)) rồi bấm **Start Simulation**, chờ LCD báo kết nối Wi-Fi (`W`) và MQTT (`M`).
 3. **Mở giao diện Web:** Mở trực tiếp file [index.html](index.html) bằng trình duyệt. Khi góc trên bên phải hiện **MQTT đã kết nối** và **ESP32 online**, có thể thử gạt biến trở dòng `potP`/`potA` vượt `8A`, thay đổi khoảng cách `HC-SR04`, kích `PIR`, hoặc bấm 3 nút vân tay để quan sát phản hồi hai chiều.
